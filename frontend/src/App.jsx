@@ -27,6 +27,7 @@ const CandidateDashboard = React.lazy(
 const RecruiterDashboard = React.lazy(
   () => import("./components/Recruiter/RecruiterDashboard")
 );
+const Profile = React.lazy(() => import("./components/Profile/Profile"));
 
 const PageSpinner = () => (
   <div
@@ -83,6 +84,7 @@ const App = () => {
             <Route path="/recruiter/dashboard" element={<ProtectedRoute requiredRole="Employer"><RecruiterDashboard /></ProtectedRoute>} />
             <Route path="/application/:id" element={<ProtectedRoute requiredRole="Job Seeker"><Application /></ProtectedRoute>} />
             <Route path="/applications/me" element={<ProtectedRoute><MyApplications /></ProtectedRoute>} />
+            <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
             <Route path="/job/post" element={<ProtectedRoute requiredRole="Employer"><PostJob /></ProtectedRoute>} />
             <Route path="/job/me" element={<ProtectedRoute requiredRole="Employer"><MyJobs /></ProtectedRoute>} />
             <Route path="*" element={<NotFound />} />

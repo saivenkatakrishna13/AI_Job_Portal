@@ -218,6 +218,12 @@ const Navbar = () => {
       >
         {user?.role === "Employer" ? "Applicants" : "My applications"}
       </Link>
+      <Link
+        to="/profile"
+        className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+      >
+        My profile
+      </Link>
       {user?.role === "Employer" ? (
         <Link
           to="/job/me"
@@ -344,6 +350,7 @@ const Navbar = () => {
                 ) : (
                   <Link to={"/candidate/dashboard"} onClick={() => setShow(false)} className={mobileLinkClass}>DASHBOARD</Link>
                 )}
+                <Link to={"/profile"} onClick={() => setShow(false)} className={mobileLinkClass}>MY PROFILE</Link>
                 <button
                   onClick={() => { handleLogout(); setShow(false); }}
                   className="mt-4 w-full text-left block px-3 py-2 rounded-md text-base font-medium text-white bg-blue-600 hover:bg-blue-700"
