@@ -174,7 +174,7 @@ const HeroSection = () => {
 
             {/* Trust line */}
             <motion.p variants={fadeIn("up", 0.3)} className="mt-6 text-sm text-gray-500 dark:text-gray-400">
-              Join <span className="font-semibold text-gray-700 dark:text-gray-200">12,000+</span> job
+              Join <span className="font-semibold text-gray-700 dark:text-gray-200">12,400+</span> job
               seekers and <span className="font-semibold text-gray-700 dark:text-gray-200">850+</span>{" "}
               companies already hiring on CareerBridge.
             </motion.p>

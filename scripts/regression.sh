@@ -123,5 +123,28 @@ check "C10.15 past-deadline jobs filtered in getAllJobs" 'grep -F "deadline: { \
 check "C10.16 all three GROQ_API_KEY_* names documented and read" 'for k in 1 2 3; do grep -q "GROQ_API_KEY_$k" backend/.env.example || exit 1; done; grep -q "KEY_ENV_NAMES" backend/services/aiService.js'
 check "C10.17 keypool unit test passes (429 advances keys before models)" 'node backend/scripts/test_keypool.mjs'
 check "C10.18 requestChat authenticates from the key pool" 'grep -q "createKeyPool" backend/services/aiService.js && grep -q "keyEntry.key" backend/services/aiService.js && grep -q "shortestCooldownMs" backend/services/aiService.js'
+# Part E (§7A load reduction): TTL cache + in-flight de-dup + concurrency cap.
+check "C10.19 cache/limiter unit test passes (offline)" 'node backend/scripts/test_ai_cache.mjs'
+check "C10.20 cache + limiter wired into aiService" 'grep -q "createTtlCache" backend/services/aiService.js && grep -q "createLimiter" backend/services/aiService.js && grep -q "AI_MAX_CONCURRENT" backend/services/aiService.js && grep -q "AI_CACHE_TTL_MS" backend/services/aiService.js'
+check "C10.21 load-reduction env names documented" 'grep -q "AI_CACHE_TTL_MS" backend/.env.example && grep -q "AI_MAX_CONCURRENT" backend/.env.example'
+check "C10.22 masked key-check script present and key-free" 'test -f backend/scripts/ai_keys_check.mjs && grep -q "key#" backend/scripts/ai_keys_check.mjs && ! grep -q "console.log(key" backend/scripts/ai_keys_check.mjs'
+# Part E (§8 F1/F2): design foundation + new primitives (additive files).
+check "C10.23 design tokens + motion + hooks exist" 'test -f frontend/src/design/tokens.css && test -f frontend/src/design/motion.js && for h in useDebounce useMediaQuery useInView useLocalStorage; do test -f "frontend/src/hooks/$h.js" || exit 1; done'
+check "C10.24 new ui primitives exist" 'for f in Avatar Tabs Tooltip Dropdown Drawer Stepper ProgressRing StatCard Pagination; do test -f "frontend/src/components/ui/$f.jsx" || exit 1; done'
+check "C10.25 Navbar avatar menu wired (all nav items kept)" 'grep -q "profileMenu" frontend/src/components/Layout/Navbar.jsx && grep -q "ui/Avatar" frontend/src/components/Layout/Navbar.jsx && grep -q "MY JOBS" frontend/src/components/Layout/Navbar.jsx'
+check "C10.26 Application.jsx has dark-mode classes (O2)" 'grep -q "dark:bg-gray-900" frontend/src/components/Application/Application.jsx && grep -q "dark:text-gray-300" frontend/src/components/Application/Application.jsx'
+# Part E (§8 F6): jobs page filters/search upgrade, same API contract.
+check "C10.27 Jobs page debounces text filters" 'grep -q "useDebounce" frontend/src/components/Job/Jobs.jsx && grep -q "debouncedSearch" frontend/src/components/Job/Jobs.jsx'
+check "C10.28 Jobs page has chips, sort, pagination, mobile drawer" 'grep -q "activeFilters" frontend/src/components/Job/Jobs.jsx && grep -q "job-sort" frontend/src/components/Job/Jobs.jsx && grep -q "Pagination" frontend/src/components/Job/Jobs.jsx && grep -q "Drawer" frontend/src/components/Job/Jobs.jsx'
+check "C10.29 Jobs page still requests limit=100 (contract kept)" 'grep -q "limit=100" frontend/src/components/Job/Jobs.jsx'
+# Part E (§8 F4): home sections added.
+check "C10.30 Home renders testimonials + FAQ" 'grep -q "Testimonials" frontend/src/components/Home/Home.jsx && grep -q "FAQ" frontend/src/components/Home/Home.jsx && test -f frontend/src/components/Home/Testimonials.jsx && test -f frontend/src/components/Home/FAQ.jsx'
+check "C10.31 sample testimonials are labelled as sample" 'grep -qi "sample" frontend/src/components/Home/Testimonials.jsx'
+# Part E (§8 F7): job details breadcrumb, share link, sticky apply card, similar roles.
+check "C10.32 JobDetails has breadcrumb + copy-link" 'grep -q "aria-label=\"Breadcrumb\"" frontend/src/components/Job/JobDetails.jsx && grep -q "copyLink" frontend/src/components/Job/JobDetails.jsx'
+check "C10.33 JobDetails has a sticky apply card" 'grep -q "lg:sticky" frontend/src/components/Job/JobDetails.jsx && grep -q "Apply Now" frontend/src/components/Job/JobDetails.jsx'
+check "C10.34 JobDetails similar roles reuse the existing list endpoint" 'grep -q "similarJobs" frontend/src/components/Job/JobDetails.jsx && grep -q "job/getall?limit=100" frontend/src/components/Job/JobDetails.jsx'
+# Part E (§8 F9): post-job form shows a live candidate preview.
+check "C10.35 PostJob renders a live candidate preview" 'grep -q "Candidate preview" frontend/src/components/Job/PostJob.jsx && grep -q "preview" frontend/src/components/Job/PostJob.jsx'
 
 echo "Passed: $PASS   Failed: $FAIL"; [ "$FAIL" -eq 0 ]

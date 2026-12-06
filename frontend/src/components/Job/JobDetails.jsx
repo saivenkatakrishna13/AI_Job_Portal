@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import api from "../../utils/api";
 import { Context } from "../../main";
-import { Sparkles, CheckCircle, XCircle, AlertCircle, RefreshCw, Briefcase, MapPin, DollarSign, Lightbulb, Bookmark, BookmarkCheck, CalendarClock, Target, MessageSquare } from "lucide-react";
+import { Sparkles, CheckCircle, XCircle, AlertCircle, RefreshCw, Briefcase, MapPin, DollarSign, Lightbulb, Bookmark, BookmarkCheck, CalendarClock, Target, MessageSquare, ChevronRight, Copy, Check } from "lucide-react";
 import toast from "react-hot-toast";
 import { motion, animate, useMotionValue, useTransform } from "framer-motion";
 import { fadeIn } from "../../utils/animations";
@@ -37,6 +37,9 @@ const JobDetails = () => {
   const [questions, setQuestions] = useState(null);
   const [loadingQuestions, setLoadingQuestions] = useState(false);
   const [questionsError, setQuestionsError] = useState("");
+  // F7 affordances: share link + related roles (presentation only, no new API).
+  const [copied, setCopied] = useState(false);
+  const [similarJobs, setSimilarJobs] = useState([]);
   const navigateTo = useNavigate();
 
   const { isAuthorized, user } = useContext(Context);
@@ -46,6 +49,19 @@ const JobDetails = () => {
       .get(`/job/${id}`)
       .then((res) => {
         setJob(res.data.job);
+        // Related roles reuse the existing list endpoint; a failure just hides
+        // the row instead of breaking the page.
+        api
+          .get("/job/getall?limit=100")
+          .then((listRes) => {
+            const related = (listRes.data.jobs || []).filter(
+              (candidate) =>
+                candidate._id !== res.data.job._id &&
+                candidate.category === res.data.job.category
+            );
+            setSimilarJobs(related.slice(0, 3));
+          })
+          .catch(() => {});
         // Automatically check match if user is a Job Seeker and has a resume
         if (user?.role === "Job Seeker" && user?.resumeText) {
           checkMatch(res.data.job._id);
@@ -168,8 +184,28 @@ const JobDetails = () => {
     }
   };
 
+  const copyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      setCopied(true);
+      toast.success("Job link copied to clipboard.");
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast.error("Could not copy the link. Copy it from the address bar instead.");
+    }
+  };
+
   return (
     <section className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300 py-12 px-4 sm:px-6 lg:px-8 mt-16">
+      <div className="max-w-5xl mx-auto">
+        <nav aria-label="Breadcrumb" className="mb-4 flex items-center gap-1.5 text-sm text-gray-500 dark:text-gray-400">
+          <Link to="/" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Home</Link>
+          <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
+          <Link to="/job/getall" className="hover:text-blue-600 dark:hover:text-blue-400 transition-colors">Jobs</Link>
+          <ChevronRight size={14} aria-hidden="true" className="shrink-0" />
+          <span className="truncate font-medium text-gray-700 dark:text-gray-200">{job.title || "Job details"}</span>
+        </nav>
+      </div>
       <div className="max-w-5xl mx-auto flex flex-col lg:flex-row gap-8">
         
         {/* Main Job Details */}
@@ -180,8 +216,21 @@ const JobDetails = () => {
           className="flex-grow bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700"
         >
           <div className="px-6 py-8 sm:p-10 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20">
-            <h3 className="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">{job.title}</h3>
-            <p className="mt-2 text-lg text-blue-600 dark:text-blue-400 font-medium">{job.category}</p>
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <h3 className="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">{job.title}</h3>
+                <p className="mt-2 text-lg text-blue-600 dark:text-blue-400 font-medium">{job.category}</p>
+              </div>
+              <button
+                type="button"
+                onClick={copyLink}
+                aria-label="Copy link to this job"
+                className="shrink-0 inline-flex items-center gap-1.5 rounded-lg border border-gray-300 dark:border-gray-600 bg-white/70 dark:bg-gray-800/70 px-3 py-2 text-xs font-semibold text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors"
+              >
+                {copied ? <Check size={14} className="text-green-600 dark:text-green-400" /> : <Copy size={14} />}
+                <span className="hidden sm:inline">{copied ? "Copied" : "Copy link"}</span>
+              </button>
+            </div>
           </div>
           
           <div className="px-6 py-8 sm:p-10">
@@ -290,6 +339,48 @@ const JobDetails = () => {
             animate="show"
             className="w-full lg:w-80 flex-shrink-0 space-y-6"
           >
+            {/* Sticky apply card (F7) */}
+            <div className="lg:sticky lg:top-24 bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
+              <div className="p-6">
+                <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Salary</p>
+                <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">
+                  {job.fixedSalary ? `$${job.fixedSalary}` : job.salaryFrom ? `$${job.salaryFrom} - $${job.salaryTo}` : "Not disclosed"}
+                </p>
+                <dl className="mt-5 space-y-3 text-sm">
+                  <div className="flex items-start">
+                    <Briefcase size={15} className="mr-2 mt-0.5 shrink-0 text-gray-400" />
+                    <dd className="text-gray-700 dark:text-gray-300">{job.jobType || "—"} · {job.experienceLevel || "—"}</dd>
+                  </div>
+                  <div className="flex items-start">
+                    <MapPin size={15} className="mr-2 mt-0.5 shrink-0 text-gray-400" />
+                    <dd className="text-gray-700 dark:text-gray-300">{job.city}{job.country ? `, ${job.country}` : ""}</dd>
+                  </div>
+                  {job.deadline && (
+                    <div className="flex items-start">
+                      <CalendarClock size={15} className="mr-2 mt-0.5 shrink-0 text-gray-400" />
+                      <dd className="text-gray-700 dark:text-gray-300">
+                        Apply by {new Date(job.deadline).toLocaleDateString()}
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <button
+                  onClick={handleApply}
+                  disabled={hasApplied || isApplying}
+                  className={`mt-6 w-full inline-flex justify-center items-center px-4 py-3 rounded-lg text-sm font-bold text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors ${
+                    hasApplied
+                      ? "bg-gray-400 dark:bg-gray-600 cursor-not-allowed"
+                      : "bg-blue-600 hover:bg-blue-700 focus:ring-blue-500"
+                  }`}
+                >
+                  {isApplying ? "Applying..." : hasApplied ? "Already Applied" : "Apply Now"}
+                </button>
+                <p className="mt-3 text-center text-xs text-gray-400 dark:text-gray-500">
+                  {job.jobPostedOn ? `Posted ${new Date(job.jobPostedOn).toLocaleDateString()}` : "Recently posted"}
+                </p>
+              </div>
+            </div>
+
             <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
               <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-900/20 dark:to-green-900/20">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
@@ -542,6 +633,28 @@ const JobDetails = () => {
           </motion.div>
         )}
       </div>
+
+      {/* Similar roles (F7) — derived from the existing jobs list. */}
+      {similarJobs.length > 0 && (
+        <div className="max-w-5xl mx-auto mt-12">
+          <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-4">Similar roles</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {similarJobs.map((related) => (
+              <Link
+                key={related._id}
+                to={`/job/${related._id}`}
+                className="group bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md hover:border-blue-200 dark:hover:border-blue-800 p-5 transition-all"
+              >
+                <p className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2">{related.title}</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{related.city}{related.country ? `, ${related.country}` : ""}</p>
+                <p className="mt-3 text-xs font-medium text-gray-700 dark:text-gray-300">
+                  {related.fixedSalary ? `$${related.fixedSalary}` : related.salaryFrom ? `$${related.salaryFrom} - $${related.salaryTo}` : "Salary not disclosed"}
+                </p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
     </section>
   );
 };

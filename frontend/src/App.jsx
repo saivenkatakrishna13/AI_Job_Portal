@@ -1,7 +1,7 @@
 import React, { Suspense, useContext, useEffect } from "react";
 import "./App.css";
 import { Context } from "./main";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import api from "./utils/api";
 import Navbar from "./components/Layout/Navbar";
@@ -38,6 +38,16 @@ const PageSpinner = () => (
   </div>
 );
 
+// Restore scroll position on navigation (master prompt §8 F3). Rendering it
+// inside BrowserRouter is what lets it read the current location.
+const ScrollToTop = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+  }, [pathname]);
+  return null;
+};
+
 const App = () => {
   const { isAuthorized, setIsAuthorized, setUser, setAuthLoading } = useContext(Context);
   useEffect(() => {
@@ -58,6 +68,7 @@ const App = () => {
   return (
     <>
       <BrowserRouter>
+        <ScrollToTop />
         <Navbar />
         {/* One-time personalized greeting banner, shown after login only */}
         <GreetingBanner />

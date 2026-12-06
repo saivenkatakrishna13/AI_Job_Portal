@@ -28,13 +28,47 @@ const app = express();
 // The path is resolved from THIS FILE's location, so `node backend/server.js`
 // works from the project root as well as from backend/.
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-config({ path: path.resolve(__dirname, ".env"), override: true });
+// Locally the .env file is the source of truth. On Render the platform injects
+// real environment variables and no .env file exists (it is git-ignored), so
+// there is nothing to override. `override` must stay OFF in production so a
+// stale file can never beat the platform's values.
+config({
+  path: path.resolve(__dirname, ".env"),
+  override: process.env.NODE_ENV !== "production",
+});
 
-// FRONTEND_URL may hold one origin or a comma-separated list.
-const allowedOrigins = (process.env.FRONTEND_URL || "")
+// Render terminates TLS at its proxy: without this every request looks like it
+// came from the proxy's IP, so the per-IP rate limiters would throttle ALL
+// users as if they were one client (and secure cookies/protocol detection
+// would be wrong).
+app.set("trust proxy", 1);
+
+// FRONTEND_URL may hold one origin or a comma-separated list. Entries may use
+// a `*` wildcard (e.g. https://careerbridge-*.vercel.app) so Vercel preview
+// deployments — whose hostnames change per deploy — are allowed too.
+const allowedOriginPatterns = (process.env.FRONTEND_URL || "")
   .split(",")
-  .map((origin) => origin.trim())
+  .map((origin) => origin.trim().replace(/\/$/, ""))
   .filter(Boolean);
+
+// Local development origins are allowed outside production only.
+const DEV_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173"];
+const isProduction = process.env.NODE_ENV === "production";
+
+const originMatches = (origin) => {
+  const patterns = isProduction
+    ? allowedOriginPatterns
+    : [...allowedOriginPatterns, ...DEV_ORIGINS];
+  return patterns.some((pattern) => {
+    if (pattern === origin) return true;
+    if (!pattern.includes("*")) return false;
+    const escaped = pattern
+      .split("*")
+      .map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+      .join(".*");
+    return new RegExp(`^${escaped}$`).test(origin);
+  });
+};
 
 // Security headers. CSP is off because this server only serves JSON (the SPA
 // lives on its own origin); CORP is cross-origin so the :5173 frontend can
@@ -49,7 +83,14 @@ app.use(morgan(process.env.NODE_ENV === "production" ? "combined" : "dev"));
 
 app.use(
   cors({
-    origin: allowedOrigins,
+    origin(origin, callback) {
+      // No Origin header: server-to-server calls, curl and health probes.
+      if (!origin) return callback(null, true);
+      // Unknown origins get no CORS headers (the browser blocks the read) —
+      // never an exception, which would surface as a 500 instead of a CORS
+      // rejection.
+      return callback(null, originMatches(origin));
+    },
     methods: ["GET", "POST", "DELETE", "PUT"],
     credentials: true,
   })
@@ -100,7 +141,9 @@ app.use("/api/v1/analytics", analyticsRouter);
 app.use("/api/v1/notifications", notificationRouter);
 
 // Health/readiness endpoint for deployment checks (Part A #20).
-app.get("/api/v1/health", (req, res) => {
+// Served at BOTH /health (what Render's health check expects) and the versioned
+// path the app and the regression gate already use.
+const healthCheck = (req, res) => {
   const states = ["disconnected", "connected", "connecting", "disconnecting"];
   const dbState = states[mongoose.connection.readyState] || "unknown";
   res.status(dbState === "connected" ? 200 : 503).json({
@@ -109,7 +152,9 @@ app.get("/api/v1/health", (req, res) => {
     db: dbState,
     uptime: process.uptime(),
   });
-});
+};
+app.get("/health", healthCheck);
+app.get("/api/v1/health", healthCheck);
 
 // Unknown routes answer JSON, never Express's default HTML 404.
 app.use((req, res) => {

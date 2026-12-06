@@ -1,0 +1,81 @@
+/*
+  CareerBridge design tokens (master prompt §8 F1).
+
+  Additive only: existing components keep their Tailwind class names and the
+  dark-mode mechanism (`class="dark"` on <html> + @custom-variant in App.css).
+  New components may lean on these variables for consistent depth/motion.
+*/
+:root {
+  /* brand */
+  --cb-brand-500: #2563eb;
+  --cb-brand-600: #1d4ed8;
+  --cb-accent-500: #7c3aed;
+
+  /* surfaces (light) */
+  --cb-surface: #ffffff;
+  --cb-surface-muted: #f9fafb;
+  --cb-surface-elevated: #ffffff;
+  --cb-border: #e5e7eb;
+
+  /* text (light) */
+  --cb-text: #111827;
+  --cb-text-muted: #6b7280;
+
+  /* radii */
+  --cb-radius-sm: 8px;
+  --cb-radius-md: 12px;
+  --cb-radius-lg: 16px;
+  --cb-radius-xl: 24px;
+
+  /* shadows */
+  --cb-shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.06);
+  --cb-shadow-md: 0 4px 12px rgba(17, 24, 39, 0.08);
+  --cb-shadow-lg: 0 12px 32px rgba(17, 24, 39, 0.12);
+  --cb-shadow-glow: 0 0 0 4px rgba(37, 99, 235, 0.15);
+
+  /* motion */
+  --cb-duration-fast: 150ms;
+  --cb-duration-base: 200ms;
+  --cb-duration-slow: 320ms;
+  --cb-ease-out: cubic-bezier(0.25, 0.25, 0.25, 0.75);
+
+  /* focus */
+  --cb-focus-ring: #2563eb;
+}
+
+.dark {
+  --cb-surface: #111827;
+  --cb-surface-muted: #0b1220;
+  --cb-surface-elevated: #1f2937;
+  --cb-border: #374151;
+
+  --cb-text: #f9fafb;
+  --cb-text-muted: #9ca3af;
+
+  --cb-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --cb-shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --cb-shadow-lg: 0 12px 32px rgba(0, 0, 0, 0.55);
+  --cb-shadow-glow: 0 0 0 4px rgba(96, 165, 250, 0.2);
+
+  --cb-focus-ring: #60a5fa;
+}
+
+/* Shared helpers for the new primitives. */
+.cb-surface {
+  background-color: var(--cb-surface-elevated);
+  border: 1px solid var(--cb-border);
+  border-radius: var(--cb-radius-lg);
+  box-shadow: var(--cb-shadow-md);
+}
+
+.cb-focus-ring:focus-visible {
+  outline: 2px solid var(--cb-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cb-motion {
+    transition: none !important;
+    animation: none !important;
+  }
+}

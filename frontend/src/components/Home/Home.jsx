@@ -6,6 +6,8 @@ import StatsStrip from "./StatsStrip";
 import FeaturedJobs from "./FeaturedJobs";
 import HowItWorks from "./HowItWorks";
 import PopularCategories from "./PopularCategories";
+import Testimonials from "./Testimonials";
+import FAQ from "./FAQ";
 import { motion } from "framer-motion";
 import { fadeIn } from "../../utils/animations";
 import { ArrowRight } from "lucide-react";
@@ -34,6 +36,8 @@ const Home = () => {
       <FeaturedJobs />
       <HowItWorks />
       <PopularCategories />
+      <Testimonials />
+      <FAQ />
 
       {/* Final CTA band */}
       <div className="bg-blue-600 dark:bg-blue-700 transition-colors duration-300">

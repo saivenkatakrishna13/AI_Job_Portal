@@ -7,6 +7,8 @@ import toast from "react-hot-toast";
 import { GiHamburgerMenu } from "react-icons/gi";
 import { AiOutlineClose } from "react-icons/ai";
 import { Sun, Moon, Bell } from "lucide-react";
+import Avatar from "../ui/Avatar";
+import Dropdown from "../ui/Dropdown";
 
 const navLinkClass =
   "text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors";
@@ -175,6 +177,72 @@ const Navbar = () => {
     </div>
   ) : null;
 
+  // Avatar menu (master prompt §8 F3): name + role, quick links, theme, logout.
+  // It sits BESIDE the existing LOGOUT button and bell, so no nav item is lost.
+  const profileMenu = isAuthorized ? (
+    <Dropdown
+      align="right"
+      trigger={({ open, toggle }) => (
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          aria-label="Account menu"
+          className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        >
+          <Avatar name={user?.name || user?.email || "User"} size="sm" />
+          <span className="hidden lg:block max-w-[9rem] truncate text-sm font-medium text-gray-700 dark:text-gray-200">
+            {user?.name || "Account"}
+          </span>
+        </button>
+      )}
+    >
+      <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
+        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
+          {user?.name || "Account"}
+        </p>
+        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
+          {user?.role || user?.email}
+        </p>
+      </div>
+      <Link
+        to={user?.role === "Employer" ? "/recruiter/dashboard" : "/candidate/dashboard"}
+        className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+      >
+        Dashboard
+      </Link>
+      <Link
+        to="/applications/me"
+        className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+      >
+        {user?.role === "Employer" ? "Applicants" : "My applications"}
+      </Link>
+      {user?.role === "Employer" ? (
+        <Link
+          to="/job/me"
+          className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+        >
+          My jobs
+        </Link>
+      ) : null}
+      <button
+        type="button"
+        onClick={toggleTheme}
+        className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+      >
+        Switch to {theme === "dark" ? "light" : "dark"} mode
+      </button>
+      <button
+        type="button"
+        onClick={handleLogout}
+        className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
+      >
+        Log out
+      </button>
+    </Dropdown>
+  ) : null;
+
   // Logged-out visitors still get the full sticky bar (landing page needs a
   // role-aware CTA: Login/Register) — it no longer disappears for guests.
   return (
@@ -210,6 +278,7 @@ const Navbar = () => {
                 ) : (
                   <Link to={"/candidate/dashboard"} className={navLinkClass}>DASHBOARD</Link>
                 )}
+                {profileMenu}
                 {notificationsBell}
                 {themeToggleButton}
                 <button

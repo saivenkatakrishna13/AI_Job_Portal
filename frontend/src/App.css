@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Design tokens (master prompt §8 F1) — additive, no class renamed. */
+@import "./design/tokens.css";
+
 /* 
   Dark mode: Tailwind v4 uses @custom-variant.
   When <html> has class="dark", all dark: utilities activate.

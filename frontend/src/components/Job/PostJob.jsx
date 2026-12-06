@@ -122,6 +122,42 @@ const PostJob = () => {
         </div>
 
         <form onSubmit={handleJobPost} className="px-6 py-8 sm:p-10 space-y-8">
+          {/* Live preview (F9): mirrors the form state so an employer sees the
+              candidate-facing card before publishing. Pure display, no request. */}
+          <div className="rounded-xl border border-dashed border-blue-300 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-900/10 p-5">
+            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300 mb-2">Candidate preview</p>
+            <h4 className="text-xl font-bold text-gray-900 dark:text-white">{title || "Job title"}</h4>
+            <p className="text-sm text-blue-600 dark:text-blue-400">{category || "Category"}</p>
+            <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1 text-sm text-gray-600 dark:text-gray-300">
+              <span>{[city, country?.value].filter(Boolean).join(", ") || "Location"}</span>
+              <span aria-hidden="true">·</span>
+              <span>{jobType} · {experienceLevel}</span>
+              <span aria-hidden="true">·</span>
+              <span>
+                {salaryType === "Fixed Salary" && fixedSalary
+                  ? `$${fixedSalary}`
+                  : salaryType === "Ranged Salary" && (salaryFrom || salaryTo)
+                    ? `$${salaryFrom || "?"} - $${salaryTo || "?"}`
+                    : "Salary not set"}
+              </span>
+            </div>
+            {requiredSkills ? (
+              <div className="mt-3 flex flex-wrap gap-2">
+                {requiredSkills.split(",").map((s) => s.trim()).filter(Boolean).map((skill, i) => (
+                  <span key={i} className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300">{skill}</span>
+                ))}
+              </div>
+            ) : null}
+            {description ? (
+              <p className="mt-3 text-sm text-gray-600 dark:text-gray-300 line-clamp-3 whitespace-pre-wrap">{description}</p>
+            ) : (
+              <p className="mt-3 text-sm text-gray-400 dark:text-gray-500 italic">Your description will appear here.</p>
+            )}
+            {deadline && (
+              <p className="mt-3 text-xs font-medium text-amber-600 dark:text-amber-400">Applications close {new Date(`${deadline}T00:00:00`).toLocaleDateString()}</p>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 gap-y-6 gap-x-4 sm:grid-cols-2">
             
             <div className="sm:col-span-1">

@@ -121,3 +121,55 @@ bash backend/scripts/e2e_walk.sh    # full E2E API walkthrough as 4 real users (
 RESUME_PDF=/path/to/resume.pdf node backend/scripts/smoke.mjs   # also covers the resume/AI flow
 cd frontend && npm run lint         # eslint
 ```
+
+## Design system (Phase 2 foundation)
+
+The frontend now has an additive design layer; no existing component, prop or
+route was renamed:
+
+- `frontend/src/design/tokens.css` — CSS variables for brand/surface/border
+  colours, radii, shadows and motion, for both light and dark themes (imported
+  once from `App.css`).
+- `frontend/src/design/motion.js` — shared framer-motion variants
+  (`fadeUp`, `stagger`, `scaleIn`, `slideInRight`) plus a reduced-motion guard.
+  `utils/animations.js` is untouched.
+- `frontend/src/hooks/` — `useDebounce`, `useMediaQuery`, `useInView`,
+  `useLocalStorage`.
+- `frontend/src/components/ui/` — new primitives alongside the original seven:
+  `Avatar`, `Tabs`, `Tooltip`, `Dropdown`, `Drawer`, `Stepper`, `ProgressRing`,
+  `StatCard`, `Pagination`. All dark-mode aware, keyboard accessible, and
+  optional-prop only.
+
+The navbar gained an avatar menu (name, role, dashboard, applications/jobs,
+theme switch, logout) beside the existing bell and LOGOUT button; every
+previous nav item is still present.
+
+## AI load reduction (Phase 1B remainder)
+
+Behind the existing AI chokepoint (`requestChat` in `backend/services/aiService.js`):
+
+- **Result cache** — identical AI inputs are served from memory for
+  `AI_CACHE_TTL_MS` (default 600000 ms; `0` disables). Cached values are cloned
+  on read, so one caller can never corrupt another's result.
+- **In-flight de-duplication** — two identical concurrent requests share one
+  provider call.
+- **Concurrency cap** — at most `AI_MAX_CONCURRENT` provider calls run at once
+  (default 3); extra calls queue FIFO and are never dropped.
+
+Verification (all offline, no keys, no network):
+
+```sh
+node backend/scripts/test_ai_cache.mjs   # 11 assertions
+node backend/scripts/test_keypool.mjs    # 11 assertions (unchanged)
+node backend/scripts/ai_keys_check.mjs   # masked per-key live status (needs keys)
+```
+
+## Returning to MongoDB Atlas
+
+`backend/.env` currently points at the local `mongod`
+(`mongodb://127.0.0.1:27017/Job_Portal`). To go back to Atlas, change exactly
+one line — `MONGO_URI` — to the Atlas connection string, then restart the
+backend. If the backend logs `querySrv ENOTFOUND`, the cluster hostname is
+stale; if it times out, add your current public IP to Atlas → Network Access.
+The original hostname is preserved in `backend/.env.atlas-backup` (never
+committed).

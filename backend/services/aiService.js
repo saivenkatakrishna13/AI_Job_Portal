@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { createHash } from 'crypto';
 
 // Read at call time: module-level reads would run before dotenv loads .env
 // when the server is started from the project root.
@@ -134,6 +135,151 @@ export const isMockMode = () => {
   return configuredKeys().length === 0;
 };
 
+// ---- Result cache + concurrency limiter (master prompt §7A) --------------
+// Two independent mechanisms, both additive and invisible to callers:
+//  * TTL cache + in-flight de-duplication: the same AI input within
+//    AI_CACHE_TTL_MS returns the previous answer, and two identical requests
+//    that arrive together share ONE provider call. Keys are never cached.
+//  * Concurrency limiter: bounds simultaneous provider calls
+//    (AI_MAX_CONCURRENT) so a burst of applications cannot self-inflict a
+//    429. Excess calls queue FIFO — they are never dropped.
+const sha256 = (value) => createHash('sha256').update(String(value)).digest('hex');
+
+// Pure, clock-injectable so it can be unit-tested without a network.
+export const createTtlCache = ({ ttlMs = 600000, max = 200, now = Date.now } = {}) => {
+  const store = new Map();
+  return {
+    get(key) {
+      const entry = store.get(key);
+      if (!entry) return undefined;
+      if (entry.expiresAt <= now()) {
+        store.delete(key);
+        return undefined;
+      }
+      // Refresh LRU position on access.
+      store.delete(key);
+      store.set(key, entry);
+      return entry.value;
+    },
+    set(key, value, ttl = ttlMs) {
+      if (!(ttl > 0)) return value;
+      store.delete(key);
+      store.set(key, { value, expiresAt: now() + ttl });
+      while (store.size > max) store.delete(store.keys().next().value);
+      return value;
+    },
+    size() {
+      return store.size;
+    },
+    clear() {
+      store.clear();
+    },
+  };
+};
+
+// FIFO limiter: never drops work, never exceeds `max` tasks in flight.
+export const createLimiter = (max = 3) => {
+  let active = 0;
+  const queue = [];
+  const pump = () => {
+    while (active < max && queue.length) {
+      const job = queue.shift();
+      active += 1;
+      Promise.resolve()
+        .then(job.fn)
+        .then(job.resolve, job.reject)
+        .finally(() => {
+          active -= 1;
+          pump();
+        });
+    }
+  };
+  return {
+    get active() {
+      return active;
+    },
+    get pending() {
+      return queue.length;
+    },
+    run(fn) {
+      return new Promise((resolve, reject) => {
+        queue.push({ fn, resolve, reject });
+        pump();
+      });
+    },
+  };
+};
+
+// Shared cache + in-flight map so simultaneous identical requests collapse
+// into one provider call. Values are cloned on read so a caller mutating its
+// own copy can never corrupt another request's result.
+export const createCachedRunner = () => {
+  const inFlight = new Map();
+  const clone = (value) => {
+    try {
+      return typeof structuredClone === 'function' ? structuredClone(value) : value;
+    } catch {
+      return value;
+    }
+  };
+  return {
+    inFlight,
+    async run(cache, key, fn) {
+      const cached = cache.get(key);
+      if (cached !== undefined) return clone(cached);
+      if (inFlight.has(key)) return clone(await inFlight.get(key));
+      const pending = Promise.resolve()
+        .then(fn)
+        .then((value) => {
+          cache.set(key, value);
+          return value;
+        })
+        .finally(() => inFlight.delete(key));
+      inFlight.set(key, pending);
+      return clone(await pending);
+    },
+  };
+};
+
+// Env is read at call time, like the model chain and the key pool.
+const cacheTtlMs = () => {
+  const raw = Number(process.env.AI_CACHE_TTL_MS);
+  return Number.isFinite(raw) && raw >= 0 ? raw : 600000;
+};
+let resultCache = null;
+let resultCacheTtl = null;
+const resultCacheInstance = () => {
+  const ttl = cacheTtlMs();
+  if (ttl === 0) return null; // AI_CACHE_TTL_MS=0 disables caching
+  if (!resultCache || resultCacheTtl !== ttl) {
+    resultCache = createTtlCache({ ttlMs: ttl });
+    resultCacheTtl = ttl;
+  }
+  return resultCache;
+};
+
+const maxConcurrent = () => {
+  const raw = Number(process.env.AI_MAX_CONCURRENT);
+  return Number.isFinite(raw) && raw >= 1 ? Math.floor(raw) : 3;
+};
+let providerLimiter = null;
+let providerLimiterMax = null;
+const limiter = () => {
+  const max = maxConcurrent();
+  if (!providerLimiter || providerLimiterMax !== max) {
+    providerLimiter = createLimiter(max);
+    providerLimiterMax = max;
+  }
+  return providerLimiter;
+};
+
+const cachedRunner = createCachedRunner();
+const aiCached = (namespace, parts, fn) => {
+  const cache = resultCacheInstance();
+  if (!cache) return fn();
+  return cachedRunner.run(cache, `${namespace}:${sha256(JSON.stringify(parts))}`, fn);
+};
+
 // 429 backoff driven by Groq's own rate-limit headers instead of a guessed
 // constant: `retry-after` is plain seconds, `x-ratelimit-reset-requests` is a
 // Go duration like "10s" / "1m30s". Capped at 5 s so a UI panel never stalls
@@ -207,7 +353,7 @@ export const requestChat = async (payload, transport = axios.post) => {
       }
       const keyIndex = pool.entries.indexOf(keyEntry) + 1; // 1-based, logged index never the key
       try {
-        const response = await transport(
+        const response = await limiter().run(() => transport(
           `${baseUrl()}/chat/completions`,
           { ...payload, model: currentModel },
           {
@@ -222,7 +368,7 @@ export const requestChat = async (payload, transport = axios.post) => {
             // change).
             timeout: 180000,
           }
-        );
+        ));
         // Server-side only: see rotation actually load-balance (§9.2.6).
         console.log(
           `AI served: key k${keyIndex}/${pool.entries.length}, model=${currentModel}`
@@ -480,7 +626,7 @@ const mockInterviewQuestions = (resumeText, jobData) => {
   };
 };
 
-export const analyzeResume = async (resumeText) => {
+const analyzeResumeLive = async (resumeText) => {
   if (isMockMode()) return mockAnalyzeResume(resumeText);
   if (configuredKeys().length === 0) throw new Error('No Groq API key configured (set GROQ_API_KEY_1/2/3).');
 
@@ -557,7 +703,10 @@ Return this exact JSON structure:
   }
 };
 
-export const matchJobToCandidate = async (resumeAnalysis, resumeText, jobData) => {
+export const analyzeResume = (resumeText) =>
+  aiCached('analyzeResume', [resumeText], () => analyzeResumeLive(resumeText));
+
+const matchJobToCandidateLive = async (resumeAnalysis, resumeText, jobData) => {
   if (isMockMode()) return mockMatch(resumeAnalysis, resumeText, jobData);
   if (configuredKeys().length === 0) throw new Error('No Groq API key configured (set GROQ_API_KEY_1/2/3).');
 
@@ -603,7 +752,12 @@ Return:
   }
 };
 
-export const getSkillGap = async (resumeText, jobData) => {
+export const matchJobToCandidate = (resumeAnalysis, resumeText, jobData) =>
+  aiCached('matchJobToCandidate', [resumeAnalysis, resumeText, jobData], () =>
+    matchJobToCandidateLive(resumeAnalysis, resumeText, jobData)
+  );
+
+const getSkillGapLive = async (resumeText, jobData) => {
   if (isMockMode()) return mockSkillGap(resumeText, jobData);
   if (configuredKeys().length === 0) throw new Error('No Groq API key configured (set GROQ_API_KEY_1/2/3).');
 
@@ -647,7 +801,10 @@ Return:
   }
 };
 
-export const getInterviewQuestions = async (resumeText, jobData) => {
+export const getSkillGap = (resumeText, jobData) =>
+  aiCached('getSkillGap', [resumeText, jobData], () => getSkillGapLive(resumeText, jobData));
+
+const getInterviewQuestionsLive = async (resumeText, jobData) => {
   if (isMockMode()) return mockInterviewQuestions(resumeText, jobData);
   if (configuredKeys().length === 0) throw new Error('No Groq API key configured (set GROQ_API_KEY_1/2/3).');
 
@@ -698,3 +855,8 @@ Return this exact JSON structure:
     throw new Error('AI returned malformed JSON for interview questions.');
   }
 };
+
+export const getInterviewQuestions = (resumeText, jobData) =>
+  aiCached('getInterviewQuestions', [resumeText, jobData], () =>
+    getInterviewQuestionsLive(resumeText, jobData)
+  );

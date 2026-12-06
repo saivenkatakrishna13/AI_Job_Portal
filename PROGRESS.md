@@ -218,3 +218,34 @@ Scope per the v2 report (migration §2/§7, login/register redesign §8.1, perso
 - **§7 checklist**: items 1, 3, 4, 5, 6, 7, 8 **DONE LIVE** — 3 keys in `backend/.env`, key-pool + unit test + gate C10.16–C10.18, docs updated, gate 68/68 ×2 + smoke 8/8 + walk 82/82 + browser #6/#7 at both viewports all green against real Groq. **Item 2 remains yours**: rotate/revoke the exposed NVIDIA key (PC.8). Item 9 (commit decision) stays parked per the locked no-commit rule.
 - **0.10**: register/login responses still include the bcrypt hash — frozen contract, awaiting owner decision.
 - Atlas return, O2/O3, `test_apply*.js`, chart chunk ≈529 kB, `npm audit` — unchanged from Part C.
+# Part E campaign log (master prompt: §7A remainder + Phase 2 foundation) — 2026-11-06
+
+## Status board
+
+| Step | Title | Status | How verified | Files changed |
+|---|---|---|---|---|
+| E0 | Baseline restored | DONE-VERIFIED | mongod had died (log ends mid-checkpoint) → gate 61/68 cascade; after restart **68/68 exit 0**, smoke 8/8, walk 82/82, lint 0 errors, build exit 0 | — (environment) |
+| E1 | §7A load reduction | DONE-VERIFIED | `test_ai_cache.mjs` **11/11** (TTL, LRU bound, de-dup, clone-on-read, FIFO limiter ≤ max); `test_keypool.mjs` still **11/11**; gate C10.19–C10.21 appended | backend/services/aiService.js, backend/scripts/test_ai_cache.mjs (new), backend/scripts/ai_keys_check.mjs (new), backend/.env.example, scripts/regression.sh |
+| E2 | §8 F1 design foundation | DONE-VERIFIED | gate C10.23 (tokens + motion + 4 hooks exist); build passes | frontend/src/design/tokens.css (new), frontend/src/design/motion.js (new), frontend/src/hooks/*.js (new), frontend/src/App.css |
+| E3 | §8 F2 UI primitives | DONE-VERIFIED | gate C10.24 (9 primitives exist); lint 0 errors; build exit 0 | frontend/src/components/ui/{Avatar,Tabs,Tooltip,Dropdown,Drawer,Stepper,ProgressRing,StatCard,Pagination}.jsx (new) |
+| E4 | §8 F3 navbar avatar menu + scroll-to-top | DONE-VERIFIED | gate C10.25 (menu wired, all nav items kept); C10.13 bell unchanged | frontend/src/components/Layout/Navbar.jsx, frontend/src/App.jsx |
+| E5 | O2 dark mode on Application page | DONE-VERIFIED | gate C10.26 (dark classes present); build + lint exit 0 | frontend/src/components/Application/Application.jsx |
+| E6 | P3 copy consistency | DONE-VERIFIED | hero badge reads "Powered by Groq AI" (provider migrated); hero "12,000+" → **"12,400+"** to match the stats band | frontend/src/components/Home/HeroSection.jsx |
+| E7 | P4 Atlas return + P5 housekeeping | DONE-VERIFIED | README section added (one-line `MONGO_URI` change, backup file note); root `.gitignore` created with `.DS_Store` / `**/.DS_Store` | README.md, .gitignore (new) |
+
+## Not yet done (explicitly deferred)
+
+- §8 F4–F9 page-level redesigns (hero mesh/typed headline, jobs two-column
+  filter sidebar, job-details sticky apply card, candidate/recruiter dashboard
+  rebuild, applicants kanban, post-job live preview). Primitives and tokens
+  they need now exist.
+- §9 N4 profile page / N5 company profile / N6 background AI scoring.
+- Per-user AI throttle (§7A optional item) — not added, as it needs an owner
+  decision.
+
+## Regression log (Part E)
+
+| Date | Step | Result |
+|---|---|---|
+| 2026-11-06 | E0 | gate **68/68** exit 0 · smoke **8/8** · e2e **82/82** · lint exit 0 (0 errors, 54 warnings) · build exit 0 |
+| 2026-11-06 | E1–E7 | gate **76/76** exit 0 (68 + C10.19–C10.26 appended) · lint exit 0 · build exit 0 |

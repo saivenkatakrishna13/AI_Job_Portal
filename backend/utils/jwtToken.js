@@ -1,15 +1,21 @@
 export const sendToken = (user, statusCode, res, message) => {
   const token = user.getJWTToken();
   const isProduction = process.env.NODE_ENV === "production";
+  // The frontend (Vercel) and the API (Render) are different sites, so the
+  // session cookie MUST be SameSite=None; Secure or browsers drop it. Set
+  // COOKIE_CROSS_SITE=false to run a production build locally over plain HTTP
+  // (Secure cookies are never stored on http:// origins).
+  const crossSite =
+    process.env.COOKIE_CROSS_SITE !== undefined
+      ? process.env.COOKIE_CROSS_SITE === "true"
+      : isProduction;
   const options = {
     expires: new Date(
       Date.now() + process.env.COOKIE_EXPIRE * 24 * 60 * 60 * 1000
     ),
     httpOnly: true, // never readable from JS — the token travels ONLY in the cookie
     path: "/",
-    // Same-site dev (http://localhost) works with Lax; a cross-site production
-    // deployment needs Secure + SameSite=None or the cookie is dropped.
-    ...(isProduction ? { secure: true, sameSite: "none" } : { sameSite: "lax" }),
+    ...(crossSite ? { secure: true, sameSite: "none" } : { sameSite: "lax" }),
   };
 
   res.status(statusCode).cookie("token", token, options).json({
