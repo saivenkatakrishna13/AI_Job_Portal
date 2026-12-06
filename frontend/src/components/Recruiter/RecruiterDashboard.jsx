@@ -47,16 +47,34 @@ const RecruiterDashboard = () => {
     return acc;
   }, { "Applied": 0, "Under Review": 0, "Shortlisted": 0, "Interview": 0, "Selected": 0, "Rejected": 0 });
 
-  // Generate mock chart data since we don't track historical time series in DB yet
-  const applicationsOverTime = [
-    { name: 'Mon', apps: 4 },
-    { name: 'Tue', apps: 7 },
-    { name: 'Wed', apps: 5 },
-    { name: 'Thu', apps: 12 },
-    { name: 'Fri', apps: totalApps > 28 ? totalApps - 28 : 8 },
-    { name: 'Sat', apps: 2 },
-    { name: 'Sun', apps: 3 },
-  ];
+  // Real application volume for the last 7 days, bucketed from each
+  // application's stored createdAt (oldest first, so the line reads left to
+  // right). Days with no applications legitimately show 0.
+  const applicationsOverTime = (() => {
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+
+    const buckets = [];
+    for (let offset = 6; offset >= 0; offset -= 1) {
+      const day = new Date(startOfToday);
+      day.setDate(startOfToday.getDate() - offset);
+      buckets.push({
+        key: day.getTime(),
+        name: day.toLocaleDateString(undefined, { weekday: 'short' }),
+        apps: 0,
+      });
+    }
+
+    applications.forEach((app) => {
+      if (!app.createdAt) return;
+      const created = new Date(app.createdAt);
+      created.setHours(0, 0, 0, 0);
+      const bucket = buckets.find((entry) => entry.key === created.getTime());
+      if (bucket) bucket.apps += 1;
+    });
+
+    return buckets.map(({ name, apps }) => ({ name, apps }));
+  })();
 
   // Real AI match score distribution (only for applications that have been scored)
   const scoreDistribution = [

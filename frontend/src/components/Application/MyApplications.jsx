@@ -278,7 +278,7 @@ const EmployerTableRow = ({ element, openModal, updateStatus, isLast }) => {
 
       {/* AI Match Score & Explanation Toggle */}
       <div className="col-span-12 md:col-span-2 flex flex-col justify-center items-center relative">
-        {element.aiMatchScore !== undefined ? (
+        {element.aiMatchScore != null ? (
           <div className="flex flex-col items-center">
             <span className={`px-3 py-1 rounded-full text-sm font-bold flex items-center shadow-sm cursor-pointer hover:opacity-80 transition-opacity
               ${element.aiMatchScore >= 80 ? 'bg-green-100 dark:bg-green-900/40 text-green-800 dark:text-green-300 border border-green-200 dark:border-green-800' : 

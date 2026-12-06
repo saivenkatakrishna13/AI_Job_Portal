@@ -76,7 +76,11 @@ const JobDetails = () => {
       api
         .get("/application/jobseeker/getall")
         .then((res) => {
-          const applied = res.data.applications.some(app => app.jobId._id === id || app.jobId === id);
+          // jobId is a populated object normally, but it can be null when the
+          // employer has deleted the job — that must not crash the page.
+          const applied = (res.data.applications || []).some(
+            (app) => app.jobId?._id === id || app.jobId === id
+          );
           setHasApplied(applied);
         })
         .catch(() => {});
