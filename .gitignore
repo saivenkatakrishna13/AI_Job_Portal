@@ -1,4 +1,27 @@
-
 # macOS
 .DS_Store
 **/.DS_Store
+
+# Environment files — never commit real secrets.
+# Use the .env.example files (variable NAMES only) as the template.
+.env
+.env.*
+**/.env
+**/.env.*
+!**/.env.example
+!**/.env.sample
+!**/.env.template
+
+# Backups of environment files must never be committed either
+*.env.atlas-backup
+
+# Dependencies and build output
+node_modules/
+**/node_modules/
+frontend/dist/
+backend/dist/
+
+# Tooling artefacts
+brag-output/composition/.hyperframes/
+brag-output/composition-square/.hyperframes/
+*.log
