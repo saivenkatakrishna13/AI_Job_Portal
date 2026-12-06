@@ -71,13 +71,63 @@ export const getUser = catchAsyncErrors((req, res, next) => {
     email: user.email,
     phone: user.phone,
     role: user.role,
+    createdAt: user.createdAt,
     resumeText: user.resumeText || null,           // needed for AI match checks
     resumeAnalysis: user.resumeAnalysis || null,   // needed for dashboard display
+    // The uploaded resume itself: the profile page and the application form
+    // both need its URL, and without it the file could be uploaded but never
+    // viewed again. public_id stays server-side (it is a Cloudinary handle).
+    resume: user.resume?.url ? { url: user.resume.url } : null,
   };
 
   res.status(200).json({
     success: true,
     user: sanitizedUser,
+  });
+});
+
+// Profile editing for both roles (Section 3 D). Only these three fields are
+// editable: role, password and the resume have their own dedicated flows, and
+// an allow-list keeps a client from writing anything else into the document.
+export const updateProfile = catchAsyncErrors(async (req, res, next) => {
+  const { name, email, phone } = req.body;
+  if (name === undefined && email === undefined && phone === undefined) {
+    return next(
+      new ErrorHandler("Please provide a name, email or phone number to update.", 400)
+    );
+  }
+
+  const user = await User.findById(req.user._id);
+  if (!user) {
+    return next(new ErrorHandler("User Not Authorized", 401));
+  }
+
+  if (email !== undefined && String(email).toLowerCase() !== user.email.toLowerCase()) {
+    const taken = await User.findOne({ email, _id: { $ne: user._id } });
+    if (taken) {
+      return next(new ErrorHandler("Email already registered !", 400));
+    }
+    user.email = email;
+  }
+  if (name !== undefined) user.name = name;
+  if (phone !== undefined) user.phone = phone;
+
+  // Schema validators (name length, email format, numeric phone) surface here
+  // as a 400 with the field message through errorMiddleware.
+  await user.save();
+
+  res.status(200).json({
+    success: true,
+    message: "Profile updated successfully !",
+    user: {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      phone: user.phone,
+      role: user.role,
+      createdAt: user.createdAt,
+      resume: user.resume?.url ? { url: user.resume.url } : null,
+    },
   });
 });
 
@@ -111,19 +161,9 @@ export const uploadResume = catchAsyncErrors(async (req, res, next) => {
   }
 
   try {
-    // Upload to Cloudinary first
-    let cloudinaryResponse;
-    try {
-      const cloudinary = (await import('cloudinary')).default;
-      cloudinaryResponse = await cloudinary.uploader.upload(
-        resume.tempFilePath,
-        { resource_type: "auto" }
-      );
-    } catch (error) {
-      console.error("Cloudinary Error:", error);
-      return next(new ErrorHandler("Failed to upload Resume to Cloudinary. Please check configuration.", 500));
-    }
-
+    // Extract the text FIRST, so an unreadable (scanned) PDF is rejected before
+    // anything is uploaded — otherwise every rejected file would leave an
+    // orphan behind in Cloudinary.
     const dataBuffer = fs.readFileSync(resume.tempFilePath);
     let data;
     try {
@@ -138,8 +178,34 @@ export const uploadResume = catchAsyncErrors(async (req, res, next) => {
       );
     }
 
+    // A page image with no text layer parses "successfully" but yields nothing,
+    // which would silently break every AI feature downstream (no resume text ->
+    // no parsing, no match score, no skill gap). Say so plainly instead.
+    const extractedText = (data.text || "").trim();
+    if (extractedText.length < 20) {
+      return next(
+        new ErrorHandler(
+          "No readable text found in this PDF. It looks like a scanned image — please upload a text-based PDF.",
+          400
+        )
+      );
+    }
+
+    // Only now is the file worth storing.
+    let cloudinaryResponse;
+    try {
+      const cloudinary = (await import('cloudinary')).default;
+      cloudinaryResponse = await cloudinary.uploader.upload(
+        resume.tempFilePath,
+        { resource_type: "auto" }
+      );
+    } catch (error) {
+      console.error("Cloudinary Error:", error);
+      return next(new ErrorHandler("Failed to upload Resume to Cloudinary. Please check configuration.", 500));
+    }
+
     const user = await User.findById(req.user._id);
-    user.resumeText = data.text;
+    user.resumeText = extractedText;
     user.resumeAnalysis = null; // reset analysis
     user.resume = {
       public_id: cloudinaryResponse.public_id,
