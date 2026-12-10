@@ -1,7 +1,6 @@
 import crypto from "crypto";
 import { catchAsyncErrors } from "../middlewares/catchAsyncError.js";
 import ErrorHandler from "../middlewares/error.js";
-import { User } from "../models/userSchema.js";
 import { Job } from "../models/jobSchema.js";
 import {
   analyzeResume,
@@ -23,7 +22,7 @@ const matchCacheKey = (userId, jobId, resumeText) => {
 };
 
 export const getResumeAnalysis = catchAsyncErrors(async (req, res, next) => {
-  const user = await User.findById(req.user.id);
+  const user = req.user;
   if (!user.resumeText) {
     return next(new ErrorHandler("No resume text found. Please upload a PDF resume first.", 400));
   }
@@ -49,7 +48,7 @@ export const checkJobMatch = catchAsyncErrors(async (req, res, next) => {
   const job = await Job.findById(jobId);
   if (!job) return next(new ErrorHandler("Job not found.", 404));
 
-  const user = await User.findById(req.user.id);
+  const user = req.user;
   if (!user.resumeText) {
     return next(new ErrorHandler("No resume text found to match against.", 400));
   }
@@ -91,7 +90,7 @@ export const getJobSkillGap = catchAsyncErrors(async (req, res, next) => {
   const job = await Job.findById(jobId);
   if (!job) return next(new ErrorHandler("Job not found.", 404));
 
-  const user = await User.findById(req.user.id);
+  const user = req.user;
   if (!user.resumeText) {
     return next(new ErrorHandler("No resume text found.", 400));
   }
@@ -111,7 +110,7 @@ export const getInterviewQuestions = catchAsyncErrors(async (req, res, next) => 
   const job = await Job.findById(jobId);
   if (!job) return next(new ErrorHandler("Job not found.", 404));
 
-  const user = await User.findById(req.user.id);
+  const user = req.user;
   if (!user.resumeText) {
     return next(new ErrorHandler("No resume text found. Please upload a PDF resume first.", 400));
   }

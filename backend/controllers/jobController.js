@@ -57,8 +57,10 @@ export const getAllJobs = catchAsyncErrors(async (req, res, next) => {
 
   const skip = (Number(page) - 1) * Number(limit);
   
-  const jobs = await Job.find(query).skip(skip).limit(Number(limit));
-  const totalJobs = await Job.countDocuments(query);
+  const [jobs, totalJobs] = await Promise.all([
+    Job.find(query).skip(skip).limit(Number(limit)).lean(),
+    Job.countDocuments(query),
+  ]);
 
   res.status(200).json({
     success: true,

@@ -189,6 +189,7 @@ export const requestChat = async (payload, transport = axios.post) => {
   for (const currentModel of chain) {
     if (providerUnreachable) break;
     let retriesLeft = 1;
+    let rateLimitsRemaining = pool.entries.length;
     while (true) {
       const keyEntry = pool.pick();
       if (!keyEntry) {
@@ -197,7 +198,7 @@ export const requestChat = async (payload, transport = axios.post) => {
         // otherwise the next model could not pick a key either. Permanently
         // dead keys report 0 ms so the chain fails fast instead of stalling.
         const waitMs = Math.min(pool.shortestCooldownMs(), MAX_BACKOFF_MS);
-        if (waitMs > 0) {
+        if (waitMs > 0 && currentModel !== chain[chain.length - 1]) {
           console.error(
             `AI: all keys cooling (model=${currentModel}); waiting ${waitMs}ms before trying the next model.`
           );
@@ -244,6 +245,8 @@ export const requestChat = async (payload, transport = axios.post) => {
           console.error(
             `AI key k${keyIndex} rate-limited; cooling ${waitMs}ms — trying the next key on the same model.`
           );
+          rateLimitsRemaining -= 1;
+          if (rateLimitsRemaining <= 0 && pool.hasUsable()) break;
           continue;
         }
         if (status === 401 || status === 403) {

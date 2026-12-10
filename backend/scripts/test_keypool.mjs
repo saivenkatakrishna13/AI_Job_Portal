@@ -73,9 +73,9 @@ const runChat = async (keySet, plan) => {
     const key = String(cfg.headers.Authorization).replace("Bearer ", "");
     seen.push({ key, model: body.model });
     const action = plan(seen.length, key, body.model);
-    if (action === "429") {
+    if (action === "429" || action === "429-zero") {
       const err = new Error("rate limited");
-      err.response = { status: 429, headers: { "retry-after": "1" } }; // 1 s cooldown
+      err.response = { status: 429, headers: { "retry-after": action === "429-zero" ? "0" : "1" } };
       throw err;
     }
     return {
@@ -120,6 +120,18 @@ check(
 check(
   "pool recovers after cooldown and serves the fallback",
   fallbackAttempts[0].key === "B-1" && seen[seen.length - 1].key === "B-1"
+);
+
+let throttledError;
+try {
+  // Return success on attempt ten so a regression fails without hanging.
+  await runChat("C", (n) => n <= 9 ? "429-zero" : "ok");
+} catch (error) {
+  throttledError = error;
+}
+check(
+  "zero-second rate limits exhaust three keys per model and return 502",
+  seen.length === 9 && throttledError?.statusCode === 502
 );
 
 console.log(`\nKeypool: Passed: ${PASS}   Failed: ${FAIL}`);
