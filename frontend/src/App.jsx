@@ -1,9 +1,9 @@
-import React, { Suspense, useContext, useEffect } from "react";
+import React, { Suspense, useContext, useEffect, useRef } from "react";
 import "./App.css";
 import { Context } from "./main";
-import { BrowserRouter, Route, Routes, useLocation } from "react-router-dom";
-import { Toaster } from "react-hot-toast";
-import api from "./utils/api";
+import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { Toaster, toast } from "react-hot-toast";
+import api, { onSessionExpired } from "./utils/api";
 import Navbar from "./components/Layout/Navbar";
 import Footer from "./components/Layout/Footer";
 import GreetingBanner from "./components/Layout/GreetingBanner";
@@ -49,6 +49,33 @@ const ScrollToTop = () => {
   return null;
 };
 
+// Reacts to a 401 on any protected request: one message, one redirect, no
+// matter how many requests failed at the same moment.
+const SessionWatcher = () => {
+  const { isAuthorized, setIsAuthorized, setUser } = useContext(Context);
+  const navigateTo = useNavigate();
+
+  // A 401 only means "expired" for someone who was signed in. A first-time
+  // visitor's boot check returns 401 too, and must not see that message.
+  const wasSignedIn = useRef(isAuthorized);
+  useEffect(() => {
+    wasSignedIn.current = isAuthorized;
+  }, [isAuthorized]);
+
+  useEffect(() => {
+    const unsubscribe = onSessionExpired(() => {
+      if (!wasSignedIn.current) return;
+      setIsAuthorized(false);
+      setUser({});
+      toast.error("Your session has expired. Please sign in again.", { id: "session-expired" });
+      navigateTo("/login", { replace: true });
+    });
+    return unsubscribe;
+  }, [setIsAuthorized, setUser, navigateTo]);
+
+  return null;
+};
+
 const App = () => {
   const { isAuthorized, setIsAuthorized, setUser, setAuthLoading } = useContext(Context);
   useEffect(() => {
@@ -70,6 +97,7 @@ const App = () => {
     <>
       <BrowserRouter>
         <ScrollToTop />
+        <SessionWatcher />
         <Navbar />
         {/* One-time personalized greeting banner, shown after login only */}
         <GreetingBanner />

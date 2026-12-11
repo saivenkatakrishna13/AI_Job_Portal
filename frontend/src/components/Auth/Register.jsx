@@ -110,18 +110,30 @@ const Register = () => {
           },
         }
       );
+      // Same rule as login: the account exists, but the session is only real
+      // once the cookie round-trips. Without this check a blocked cookie left
+      // the user "signed in" with every protected request answering 401.
+      let createdUser;
+      try {
+        const userRes = await api.get("/user/getuser");
+        createdUser = userRes.data.user;
+      } catch (sessionError) {
+        const status = sessionError.response?.status;
+        setFormError(
+          status === 401
+            ? "Your account was created, but this browser did not keep the session cookie. Allow cookies for this site, then sign in."
+            : "Your account was created, but we could not confirm the session. Please sign in."
+        );
+        return;
+      }
+
       toast.success(data.message);
       setName("");
       setEmail("");
       setPassword("");
       setPhone("");
       setRole("");
-      try {
-        const userRes = await api.get("/user/getuser");
-        setUser(userRes.data.user);
-      } catch (userError) {
-        setUser(data.user);
-      }
+      setUser(createdUser);
       setIsAuthorized(true);
     } catch (error) {
       setFormError(

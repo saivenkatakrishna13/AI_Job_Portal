@@ -70,18 +70,30 @@ const Login = () => {
           },
         }
       );
+      // The login response only proves the server accepted the password. The
+      // session itself is an httpOnly cookie, so confirm it with a real request
+      // BEFORE treating the user as signed in. Skipping this check is what made
+      // the app show a name and Logout while every protected call answered
+      // 401 "User Not Authorized".
+      let signedInUser;
+      try {
+        const userRes = await api.get("/user/getuser");
+        signedInUser = userRes.data.user;
+      } catch (sessionError) {
+        const status = sessionError.response?.status;
+        setFormError(
+          status === 401
+            ? "Signed in, but this browser did not keep the session cookie. Allow cookies for this site, then try again."
+            : "We could not confirm your session. Check your connection and try again."
+        );
+        return;
+      }
+
       toast.success(data.message);
       setEmail("");
       setPassword("");
       setRole("");
-      let signedInUser = data.user;
-      try {
-        const userRes = await api.get("/user/getuser");
-        signedInUser = userRes.data.user;
-        setUser(signedInUser);
-      } catch (userError) {
-        setUser(data.user);
-      }
+      setUser(signedInUser);
 
       // One-time personalized greeting (report §8.2): real role-aware counts,
       // fetched once at login so the banner is ready when the app lands.
