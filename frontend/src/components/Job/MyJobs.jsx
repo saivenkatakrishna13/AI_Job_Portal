@@ -6,6 +6,15 @@ import { RxCross2 } from "react-icons/rx";
 import { Context } from "../../main";
 import { useNavigate, Link } from "react-router-dom";
 
+// Older jobs have no status field: derive it from the expired flag.
+const jobStatus = (job) => job.status || (job.expired ? "Closed" : "Published");
+
+const statusBadgeClass = (status) => {
+  if (status === "Draft") return "bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200";
+  if (status === "Closed") return "bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300";
+  return "bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300";
+};
+
 const MyJobs = () => {
   const [myJobs, setMyJobs] = useState([]);
   const [editingMode, setEditingMode] = useState(null);
@@ -63,11 +72,16 @@ const MyJobs = () => {
     }
   };
 
-  const handleToggleExpired = async (job) => {
+  const handleSetStatus = async (job, status) => {
     setUpdatingId(job._id);
     try {
-      const res = await api.put(`/job/update/${job._id}`, { expired: !job.expired });
-      toast.success(!job.expired ? "Job closed. It no longer accepts applications." : "Job reopened.");
+      const res = await api.put(`/job/update/${job._id}`, { status });
+      const messages = {
+        Published: "Job published. Candidates can now find and apply to it.",
+        Closed: "Job closed. It no longer accepts applications.",
+        Draft: "Job moved back to a private draft.",
+      };
+      toast.success(messages[status] || "Job updated.");
       if (res.data.job) {
         setMyJobs((prevJobs) => prevJobs.map((j) => (j._id === job._id ? res.data.job : j)));
       }
@@ -124,7 +138,10 @@ const MyJobs = () => {
             {myJobs.map((element) => (
               <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden transition-colors" key={element._id}>
                 <div className="px-6 py-6 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center transition-colors">
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-white flex-1 truncate pr-4">
+                  <h3 className="text-xl font-bold text-gray-900 dark:text-white flex-1 min-w-0 truncate pr-4 flex items-center gap-3">
+                    <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold ${statusBadgeClass(jobStatus(element))}`}>
+                      {jobStatus(element)}
+                    </span>
                     {editingMode === element._id ? (
                       <input
                         type="text"
@@ -152,14 +169,24 @@ const MyJobs = () => {
                           Edit
                         </button>
                         <Link to={`/job/${element._id}`} className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg font-medium hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
-                          Public page
+                          {jobStatus(element) === "Draft" ? "Preview" : "Public page"}
                         </Link>
                         <button onClick={() => navigateTo(`/applications/me?jobId=${element._id}`)} className="px-4 py-2 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-400 rounded-lg font-medium hover:bg-indigo-200 dark:hover:bg-indigo-900/60 transition-colors">
                           View Applicants
                         </button>
-                        <button onClick={() => handleToggleExpired(element)} disabled={updatingId === element._id} className={`px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-60 ${element.expired ? "bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/60" : "bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-400 hover:bg-yellow-200 dark:hover:bg-yellow-900/60"}`}>
-                          {element.expired ? "Reopen" : "Close Job"}
-                        </button>
+                        {jobStatus(element) === "Draft" ? (
+                          <button onClick={() => handleSetStatus(element, "Published")} disabled={updatingId === element._id} className="px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-60 bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/60">
+                            Publish
+                          </button>
+                        ) : jobStatus(element) === "Closed" ? (
+                          <button onClick={() => handleSetStatus(element, "Published")} disabled={updatingId === element._id} className="px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-60 bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400 hover:bg-green-200 dark:hover:bg-green-900/60">
+                            Reopen
+                          </button>
+                        ) : (
+                          <button onClick={() => handleSetStatus(element, "Closed")} disabled={updatingId === element._id} className="px-4 py-2 rounded-lg font-medium transition-colors disabled:opacity-60 bg-yellow-100 dark:bg-yellow-900/40 text-yellow-700 dark:text-yellow-400 hover:bg-yellow-200 dark:hover:bg-yellow-900/60">
+                            Close job
+                          </button>
+                        )}
                         <button onClick={() => handleDeleteJob(element._id)} className="px-4 py-2 bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-400 rounded-lg font-medium hover:bg-red-200 dark:hover:bg-red-900/60 transition-colors">
                           Delete
                         </button>
@@ -247,13 +274,14 @@ const MyJobs = () => {
                     <div>
                       <label className="block text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">Status</label>
                       <select
-                        value={element.expired}
-                        onChange={(e) => handleInputChange(element._id, "expired", e.target.value === "true")}
+                        value={jobStatus(element)}
+                        onChange={(e) => handleInputChange(element._id, "status", e.target.value)}
                         disabled={editingMode !== element._id}
                         className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 text-gray-900 dark:text-white border px-3 py-2 focus:ring-2 focus:ring-blue-500 disabled:opacity-70 disabled:bg-transparent disabled:border-transparent disabled:px-0 transition-colors"
                       >
-                        <option value={false}>Active</option>
-                        <option value={true}>Expired</option>
+                        <option value="Draft">Draft</option>
+                        <option value="Published">Published</option>
+                        <option value="Closed">Closed</option>
                       </select>
                     </div>
 

@@ -156,7 +156,17 @@ const Navbar = () => {
                         <span className="mt-1.5 h-2 w-2 rounded-full bg-blue-500 shrink-0" aria-hidden="true" />
                       )}
                       <div className={n.read ? "pl-4" : ""}>
-                        <p className="text-sm text-gray-800 dark:text-gray-200">{n.message}</p>
+                        <Link
+                          to={
+                            user?.role === "Employer" && n.job
+                              ? `/applications/me?jobId=${n.job}`
+                              : "/applications/me"
+                          }
+                          onClick={() => setNotifOpen(false)}
+                          className="block text-sm text-gray-800 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 hover:underline"
+                        >
+                          {n.message}
+                        </Link>
                         <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
                           {new Date(n.createdAt).toLocaleString([], {
                             month: "short",
@@ -231,7 +241,14 @@ const Navbar = () => {
         >
           My jobs
         </Link>
-      ) : null}
+      ) : (
+        <Link
+          to="/job/saved"
+          className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
+        >
+          Saved jobs
+        </Link>
+      )}
       <button
         type="button"
         onClick={toggleTheme}
@@ -282,7 +299,10 @@ const Navbar = () => {
                     <Link to={"/job/me"} className={navLinkClass}>MY JOBS</Link>
                   </>
                 ) : (
-                  <Link to={"/candidate/dashboard"} className={navLinkClass}>DASHBOARD</Link>
+                  <>
+                    <Link to={"/candidate/dashboard"} className={navLinkClass}>DASHBOARD</Link>
+                    <Link to={"/job/saved"} className={navLinkClass}>SAVED JOBS</Link>
+                  </>
                 )}
                 {profileMenu}
                 {notificationsBell}
@@ -348,7 +368,10 @@ const Navbar = () => {
                     <Link to={"/job/me"} onClick={() => setShow(false)} className={mobileLinkClass}>MY JOBS</Link>
                   </>
                 ) : (
-                  <Link to={"/candidate/dashboard"} onClick={() => setShow(false)} className={mobileLinkClass}>DASHBOARD</Link>
+                  <>
+                    <Link to={"/candidate/dashboard"} onClick={() => setShow(false)} className={mobileLinkClass}>DASHBOARD</Link>
+                    <Link to={"/job/saved"} onClick={() => setShow(false)} className={mobileLinkClass}>SAVED JOBS</Link>
+                  </>
                 )}
                 <Link to={"/profile"} onClick={() => setShow(false)} className={mobileLinkClass}>MY PROFILE</Link>
                 <button

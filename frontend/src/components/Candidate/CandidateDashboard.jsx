@@ -61,6 +61,7 @@ const CandidateDashboard = () => {
   const uploadOrAnalysisInFlight = useRef(false);
   const [applications, setApplications] = useState([]);
   const [topMatches, setTopMatches] = useState([]);
+  const [savedJobsCount, setSavedJobsCount] = useState(0);
   const [dataLoading, setDataLoading] = useState(true);
   const fileInputRef = useRef(null);
 
@@ -101,13 +102,15 @@ const CandidateDashboard = () => {
     const fetchData = async () => {
       setDataLoading(true);
       try {
-        const [appsRes, jobsRes] = await Promise.all([
+        const [appsRes, jobsRes, savedRes] = await Promise.all([
           api.get("/application/jobseeker/getall"),
           api.get("/job/getall?limit=100"),
+          api.get("/job/saved").catch(() => ({ data: { jobs: [] } })),
         ]);
 
         const apps = appsRes.data.applications || [];
         setApplications(apps);
+        setSavedJobsCount((savedRes.data.jobs || []).length);
 
         const allJobs = jobsRes.data.jobs || [];
         const skills = user?.resumeAnalysis?.technicalSkills || [];
@@ -275,6 +278,40 @@ const CandidateDashboard = () => {
           </div>
         </div>
 
+        {/* One next step, based on real data. */}
+        <div className="mb-8 rounded-2xl border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-900/20 p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wider text-blue-700 dark:text-blue-300">Your next step</p>
+            <p className="mt-1 text-base font-semibold text-gray-900 dark:text-white">
+              {!hasSavedResume
+                ? "Upload a PDF résumé to unlock your score, matches and interview prep."
+                : applications.length === 0
+                  ? "Your résumé is ready. Browse jobs and send your first application."
+                  : mostRecentApp?.status === "Interview"
+                    ? "An interview is next. Open your application to prepare questions for this job."
+                    : "Check your applications and continue the conversation with each employer."}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            {!hasSavedResume ? (
+              <a href="#resume-analyzer" className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors">
+                Upload a résumé
+              </a>
+            ) : applications.length === 0 ? (
+              <Link to="/job/getall" className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors">
+                Browse jobs
+              </Link>
+            ) : (
+              <Link to="/applications/me" className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors">
+                Open applications
+              </Link>
+            )}
+            <Link to="/job/saved" className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-semibold text-blue-700 dark:text-blue-300 bg-white dark:bg-gray-800 border border-blue-200 dark:border-blue-700 hover:bg-blue-50 dark:hover:bg-gray-700 transition-colors">
+              Saved jobs ({savedJobsCount})
+            </Link>
+          </div>
+        </div>
+
         {/* Fix 2 — KPI Cards with real data */}
         <motion.div
           variants={staggerContainer(0.1)}
@@ -335,7 +372,7 @@ const CandidateDashboard = () => {
           <motion.div variants={fadeIn("right", 0.2)} initial="hidden" animate="show" className="lg:col-span-2 space-y-8">
 
             {/* Resume Analyzer Widget */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+            <div id="resume-analyzer" className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
               <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 flex justify-between items-center">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
                   <Zap className="mr-2 text-blue-600 dark:text-blue-400" size={20} />

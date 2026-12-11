@@ -6,6 +6,7 @@ import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import ResumeModal from "./ResumeModal";
 import { FaTrash, FaFilePdf, FaEye, FaChevronRight, FaRobot } from "react-icons/fa";
 import { Sparkles, Info } from "lucide-react";
+import Modal from "../ui/Modal";
 import { motion } from "framer-motion";
 import { fadeIn, staggerContainer } from "../../utils/animations";
 
@@ -18,6 +19,9 @@ const MyApplications = () => {
   const [reloadKey, setReloadKey] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [resumeImageUrl, setResumeImageUrl] = useState("");
+  // Employer tools: filter by status and open one application in detail.
+  const [statusFilter, setStatusFilter] = useState("All");
+  const [detailApp, setDetailApp] = useState(null);
   const { isAuthorized } = useContext(Context);
   const navigateTo = useNavigate();
   const [searchParams] = useSearchParams();
@@ -155,6 +159,30 @@ const MyApplications = () => {
             className={user?.role === "Employer" ? "space-y-0" : "grid grid-cols-1 lg:grid-cols-2 gap-8"}
           >
             {user?.role === "Employer" && (
+              <div className="mb-4 flex flex-wrap gap-2">
+                {["All", "Applied", "Under Review", "Shortlisted", "Interview", "Selected", "Rejected"].map((status) => {
+                  const count = status === "All"
+                    ? applications.length
+                    : applications.filter((app) => (app.status || "Applied") === status).length;
+                  return (
+                    <button
+                      key={status}
+                      onClick={() => setStatusFilter(status)}
+                      aria-pressed={statusFilter === status}
+                      className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                        statusFilter === status
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700"
+                      }`}
+                    >
+                      {status} ({count})
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {user?.role === "Employer" && (
               <div className="bg-white dark:bg-gray-800 rounded-t-2xl shadow-sm border-b-0 border border-gray-100 dark:border-gray-700 overflow-hidden">
                 <div className="grid grid-cols-12 gap-4 px-6 py-4 bg-gray-50 dark:bg-gray-900/50 border-b border-gray-200 dark:border-gray-700 text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                   <div className="col-span-3">Candidate</div>
@@ -167,7 +195,10 @@ const MyApplications = () => {
             )}
             
             {/* Sort applications by match score if Employer */}
-            {[...applications].sort((a, b) => user?.role === "Employer" ? ((b.aiMatchScore || 0) - (a.aiMatchScore || 0)) : 0).map((element, index, arr) => {
+            {[...applications]
+              .filter((app) => user?.role !== "Employer" || statusFilter === "All" || (app.status || "Applied") === statusFilter)
+              .sort((a, b) => user?.role === "Employer" ? ((b.aiMatchScore || 0) - (a.aiMatchScore || 0)) : 0)
+              .map((element, index, arr) => {
               return user && user.role === "Job Seeker" ? (
                 <JobSeekerCard key={element._id} element={element} deleteApplication={deleteApplication} openModal={openModal} />
               ) : (
@@ -176,6 +207,7 @@ const MyApplications = () => {
                   element={element} 
                   openModal={openModal} 
                   updateStatus={updateStatus} 
+                  onOpenDetail={setDetailApp}
                   isLast={index === arr.length - 1} 
                 />
               );
@@ -184,6 +216,61 @@ const MyApplications = () => {
         )}
       </div>
       {modalOpen && <ResumeModal imageUrl={resumeImageUrl} onClose={closeModal} />}
+
+      {/* One application, in full: contact, cover letter, AI reasons, history. */}
+      <Modal isOpen={Boolean(detailApp)} onClose={() => setDetailApp(null)} title="Application detail">
+        {detailApp && (
+          <div className="space-y-4 text-sm">
+            <div>
+              <p className="text-lg font-bold text-gray-900 dark:text-white">{detailApp.name}</p>
+              <p className="text-gray-600 dark:text-gray-300">
+                {detailApp.jobId?.title || "Job"} · applied {new Date(detailApp.createdAt).toLocaleDateString()}
+              </p>
+              <p className="text-gray-600 dark:text-gray-300">{detailApp.email} · {detailApp.phone}</p>
+              <p className="text-gray-600 dark:text-gray-300">{detailApp.address}</p>
+            </div>
+            <div>
+              <p className="font-semibold text-gray-900 dark:text-white">Current status</p>
+              <p className="text-gray-700 dark:text-gray-200">{detailApp.status || "Applied"}</p>
+            </div>
+            {detailApp.aiMatchScore != null && (
+              <div>
+                <p className="font-semibold text-gray-900 dark:text-white">AI match: {detailApp.aiMatchScore}%</p>
+                {detailApp.aiExplanation && <p className="text-gray-600 dark:text-gray-300">{detailApp.aiExplanation}</p>}
+                {detailApp.matchingSkills?.length > 0 && (
+                  <p className="mt-1 text-green-700 dark:text-green-400">Matching: {detailApp.matchingSkills.join(", ")}</p>
+                )}
+                {detailApp.missingSkills?.length > 0 && (
+                  <p className="mt-1 text-red-700 dark:text-red-400">Missing: {detailApp.missingSkills.join(", ")}</p>
+                )}
+              </div>
+            )}
+            <div>
+              <p className="font-semibold text-gray-900 dark:text-white">Cover letter</p>
+              <p className="whitespace-pre-wrap text-gray-600 dark:text-gray-300">{detailApp.coverLetter}</p>
+            </div>
+            <div>
+              <p className="font-semibold text-gray-900 dark:text-white">History</p>
+              <ul className="mt-1 space-y-1 text-gray-600 dark:text-gray-300">
+                <li>Applied · {new Date(detailApp.createdAt).toLocaleString()}</li>
+                {(detailApp.statusHistory || []).map((entry, index) => (
+                  <li key={index}>{entry.status} · {new Date(entry.changedAt).toLocaleString()}</li>
+                ))}
+              </ul>
+            </div>
+            {detailApp.resume?.url && (
+              <a
+                href={detailApp.resume.url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center px-4 py-2 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700"
+              >
+                Open résumé
+              </a>
+            )}
+          </div>
+        )}
+      </Modal>
     </section>
   );
 };
@@ -269,6 +356,28 @@ const JobSeekerCard = ({ element, deleteApplication, openModal }) => {
           </div>
         </div>
 
+        {/* Real history from the server. Older records may only have "Applied". */}
+        <div className="mb-6 rounded-lg border border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900/40 p-3">
+          <p className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-2">
+            Updates
+          </p>
+          <ul className="space-y-1 text-sm text-gray-600 dark:text-gray-300">
+            <li>
+              Applied · {new Date(element.createdAt).toLocaleDateString()}
+            </li>
+            {(element.statusHistory || []).map((entry, index) => (
+              <li key={index}>
+                {entry.status} · {new Date(entry.changedAt).toLocaleDateString()}
+              </li>
+            ))}
+            {(element.statusHistory || []).length === 0 && (
+              <li className="text-xs text-gray-500 dark:text-gray-400">
+                No status change yet.
+              </li>
+            )}
+          </ul>
+        </div>
+
         <div className="space-y-2 text-sm text-gray-600 dark:text-gray-400 mb-6">
           <p><span className="font-semibold text-gray-900 dark:text-gray-200">Email:</span> {element.email}</p>
           <p><span className="font-semibold text-gray-900 dark:text-gray-200">Phone:</span> {element.phone}</p>
@@ -295,7 +404,7 @@ const JobSeekerCard = ({ element, deleteApplication, openModal }) => {
   );
 };
 
-const EmployerTableRow = ({ element, openModal, updateStatus, isLast }) => {
+const EmployerTableRow = ({ element, openModal, updateStatus, onOpenDetail, isLast }) => {
   const [showExplanation, setShowExplanation] = useState(false);
 
   return (
@@ -306,7 +415,13 @@ const EmployerTableRow = ({ element, openModal, updateStatus, isLast }) => {
       
       {/* Candidate Name & Contact */}
       <div className="col-span-12 md:col-span-3 flex flex-col">
-        <h3 className="text-base font-bold text-gray-900 dark:text-white">{element.name}</h3>
+        <button
+          type="button"
+          onClick={() => onOpenDetail(element)}
+          className="text-left text-base font-bold text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+        >
+          {element.name}
+        </button>
         <a href={`mailto:${element.email}`} className="text-sm text-blue-600 dark:text-blue-400 hover:underline truncate">{element.email}</a>
       </div>
 

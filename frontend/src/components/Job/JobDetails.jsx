@@ -44,6 +44,11 @@ const JobDetails = () => {
 
   const { isAuthorized, user } = useContext(Context);
   const location = useLocation();
+  // A job is closed when it is marked closed, expired, or past its deadline.
+  const isClosed =
+    job.expired ||
+    job.status === "Closed" ||
+    Boolean(job.deadline && new Date(job.deadline) < new Date());
 
   const scrollToInterviewPrep = () => {
     document.getElementById("interview-prep")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -129,6 +134,10 @@ const JobDetails = () => {
   };
 
   const toggleSave = async () => {
+    if (!isAuthorized) {
+      navigateTo("/login");
+      return;
+    }
     if (saveLoading) return;
     setSaveLoading(true);
     try {
@@ -183,6 +192,14 @@ const JobDetails = () => {
   };
 
   const handleApply = async () => {
+    if (!isAuthorized) {
+      navigateTo("/login");
+      return;
+    }
+    if (isClosed) {
+      toast.error("This job is closed and no longer accepts applications.");
+      return;
+    }
     if (!user?.resumeText) {
       toast.error("Please upload your resume in the Dashboard before applying.");
       return;
@@ -232,6 +249,20 @@ const JobDetails = () => {
           animate="show"
           className="flex-grow bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700"
         >
+          {job.status === "Draft" && (
+            <div className="px-6 sm:px-10 pt-6">
+              <p className="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm font-medium text-amber-800 dark:text-amber-300">
+                Private draft. Only you can see this page. Publish it from My Jobs when it is ready.
+              </p>
+            </div>
+          )}
+          {isClosed && job.status !== "Draft" && (
+            <div className="px-6 sm:px-10 pt-6">
+              <p className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-sm font-medium text-red-700 dark:text-red-300">
+                This job is closed. It no longer accepts new applications.
+              </p>
+            </div>
+          )}
           <div className="px-6 py-8 sm:p-10 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20">
             <div className="flex items-start justify-between gap-4">
               <div>
@@ -334,13 +365,21 @@ const JobDetails = () => {
                   </button>
                   <button 
                     onClick={handleApply}
-                    disabled={hasApplied || isApplying}
+                    disabled={hasApplied || isApplying || isClosed}
                     className={`inline-flex items-center px-8 py-4 border border-transparent text-lg font-bold rounded-lg shadow-sm text-white focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors
-                      ${hasApplied 
+                      ${hasApplied || isClosed
                         ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed' 
                         : 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500'}`}
                   >
-                    {isApplying ? "Applying..." : hasApplied ? "Already Applied" : "Apply Now"}
+                    {isApplying
+                      ? "Applying..."
+                      : hasApplied
+                        ? "Already Applied"
+                        : isClosed
+                          ? "No longer accepting applications"
+                          : !isAuthorized
+                            ? "Sign in to apply"
+                            : "Apply Now"}
                   </button>
                 </>
               )}
@@ -400,15 +439,21 @@ const JobDetails = () => {
                 </dl>
                 <button
                   onClick={handleApply}
-                  disabled={hasApplied || isApplying}
+                  disabled={hasApplied || isApplying || isClosed}
                   className={`mt-6 w-full inline-flex justify-center items-center px-4 py-3 rounded-lg text-sm font-bold text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors ${
-                    hasApplied
+                    hasApplied || isClosed
                       ? "bg-gray-400 dark:bg-gray-600 cursor-not-allowed"
                       : "bg-blue-600 hover:bg-blue-700 focus:ring-blue-500"
                   }`}
                 >
-                  {isApplying ? "Applying..." : hasApplied ? "Already Applied" : "Apply Now"}
+                  {isApplying ? "Applying..." : hasApplied ? "Already Applied" : isClosed ? "Closed" : "Apply Now"}
                 </button>
+                <Link
+                  to="/job/saved"
+                  className="mt-3 block text-center text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline"
+                >
+                  View saved jobs
+                </Link>
                 <button
                   type="button"
                   onClick={scrollToInterviewPrep}

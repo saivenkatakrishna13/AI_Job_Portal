@@ -10,10 +10,11 @@ import {
   unsaveJob,
   updateJob,
 } from "../controllers/jobController.js";
-import { isAuthenticated } from "../middlewares/auth.js";
+import { isAuthenticated, optionalAuth } from "../middlewares/auth.js";
 
 const router = express.Router();
 
+// Browsing is public. Drafts stay hidden inside the controller.
 router.get("/getall", getAllJobs);
 router.post("/post", isAuthenticated, postJob);
 router.get("/getmyjobs", isAuthenticated, getMyJobs);
@@ -23,6 +24,6 @@ router.delete("/delete/:id", isAuthenticated, deleteJob);
 router.post("/save/:id", isAuthenticated, saveJob);
 router.delete("/save/:id", isAuthenticated, unsaveJob);
 router.get("/saved", isAuthenticated, getSavedJobs);
-router.get("/:id", isAuthenticated, getSingleJob);
+router.get("/:id", optionalAuth, getSingleJob);
 
 export default router;

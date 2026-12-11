@@ -21,6 +21,7 @@ const MyApplications = React.lazy(() => import("./components/Application/MyAppli
 const PostJob = React.lazy(() => import("./components/Job/PostJob"));
 const NotFound = React.lazy(() => import("./components/NotFound/NotFound"));
 const MyJobs = React.lazy(() => import("./components/Job/MyJobs"));
+const SavedJobs = React.lazy(() => import("./components/Job/SavedJobs"));
 const CandidateDashboard = React.lazy(
   () => import("./components/Candidate/CandidateDashboard")
 );
@@ -59,6 +60,7 @@ const PAGE_TITLES = {
   "/recruiter/dashboard": "Recruiter dashboard · CareerBridge",
   "/job/post": "Post a job · CareerBridge",
   "/job/me": "My jobs · CareerBridge",
+  "/job/saved": "Saved jobs · CareerBridge",
   "/applications/me": "Applications · CareerBridge",
   "/profile": "Your profile · CareerBridge",
 };
@@ -130,8 +132,10 @@ const App = () => {
             <Route path="/login" element={<Login />} />
             <Route path="/register" element={<Register />} />
             <Route path="/" element={<Home />} />
-            <Route path="/job/getall" element={<ProtectedRoute><Jobs /></ProtectedRoute>} />
-            <Route path="/job/:id" element={<ProtectedRoute><JobDetails /></ProtectedRoute>} />
+            {/* Guests may browse jobs; applying still requires an account. */}
+            <Route path="/job/getall" element={<Jobs />} />
+            <Route path="/job/:id" element={<JobDetails />} />
+            <Route path="/job/saved" element={<ProtectedRoute requiredRole="Job Seeker"><SavedJobs /></ProtectedRoute>} />
             <Route path="/candidate/dashboard" element={<ProtectedRoute requiredRole="Job Seeker"><CandidateDashboard /></ProtectedRoute>} />
             <Route path="/recruiter/dashboard" element={<ProtectedRoute requiredRole="Employer"><RecruiterDashboard /></ProtectedRoute>} />
             <Route path="/application/:id" element={<ProtectedRoute requiredRole="Job Seeker"><Application /></ProtectedRoute>} />
