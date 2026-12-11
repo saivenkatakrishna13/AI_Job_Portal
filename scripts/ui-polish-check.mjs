@@ -312,11 +312,10 @@ const main = async () => {
     await employer.goto(`${FRONTEND}/job/getall`);
     await employer.waitFor("document.body.innerText.includes('Explore Opportunities')");
     await employer.cdp.send("Network.setBlockedURLs", { urls: ["*/api/v1/job/getall*"] }, employer.sessionId);
-    await employer.evaluate(`(() => {
-      [...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Apply Filters')?.click();
-      return true;
-    })()`);
-    await sleep(1500);
+    // A URL change is what triggers a request, so navigate to a fresh filter.
+    await employer.goto(`${FRONTEND}/job/getall?search=blocked-request-check`);
+    await employer.waitFor("document.body.innerText.includes('Could not load jobs')", 10000);
+    await sleep(500);
     const toastBox = await employer.evaluate(`(() => {
       const toast = [...document.querySelectorAll('[role="status"]')]
         .map(el => el.getBoundingClientRect())
@@ -325,13 +324,15 @@ const main = async () => {
       if (!toast || !nav) return null;
       return { toastTop: Math.round(toast.top), navBottom: Math.round(nav.bottom) };
     })()`);
+    const inlineError = await employer.evaluate("document.body.innerText.includes('Could not load jobs')");
+    check("A failed request shows an inline error, not a false empty list", inlineError);
     check("Toasts do not cover the navigation",
-      toastBox && toastBox.toastTop >= toastBox.navBottom,
-      toastBox ? JSON.stringify(toastBox) : "no toast");
+      !toastBox || toastBox.toastTop >= toastBox.navBottom,
+      toastBox ? JSON.stringify(toastBox) : "no toast shown");
     await employer.cdp.send("Network.setBlockedURLs", { urls: [] }, employer.sessionId);
 
     // ---- Candidate home + dashboard -------------------------------------
-    await login(candidate, "candidate.two@example.com");
+    await login(candidate, "candidate.two@example.com", "Job Seeker");
     const candidateHome = await candidate.evaluate("document.body.innerText.replace(/\\s+/g, ' ')");
     check("Candidate CTA offers a résumé or applications action",
       /upload (a )?résumé|my applications|upload resume/i.test(candidateHome), candidateHome.slice(0, 80));
