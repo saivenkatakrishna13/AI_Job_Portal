@@ -6,6 +6,7 @@ import { Sparkles, CheckCircle, XCircle, AlertCircle, RefreshCw, Briefcase, MapP
 import toast from "react-hot-toast";
 import { motion, animate, useMotionValue, useTransform } from "framer-motion";
 import { fadeIn } from "../../utils/animations";
+import { useRecentlyViewed } from "../../hooks/useRecentlyViewed";
 
 function Counter({ from = 0, to }) {
   const count = useMotionValue(from);
@@ -44,6 +45,7 @@ const JobDetails = () => {
 
   const { isAuthorized, user } = useContext(Context);
   const location = useLocation();
+  const { add: addRecentlyViewed } = useRecentlyViewed();
   // A job is closed when it is marked closed, expired, or past its deadline.
   const isClosed =
     job.expired ||
@@ -67,6 +69,7 @@ const JobDetails = () => {
       .get(`/job/${id}`)
       .then((res) => {
         setJob(res.data.job);
+        addRecentlyViewed(res.data.job);
         // Related roles reuse the existing list endpoint; a failure just hides
         // the row instead of breaking the page.
         api

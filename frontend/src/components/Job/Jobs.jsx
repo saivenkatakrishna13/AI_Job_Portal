@@ -325,7 +325,7 @@ const Jobs = () => {
   );
 
   return (
-    <section className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300 py-12 px-4 sm:px-6 lg:px-8 mt-16">
+    <section className="min-h-screen bg-[var(--cb-bg)] py-16 px-4 sm:px-6 lg:px-8 mt-16">
       <div className="max-w-7xl mx-auto">
         <motion.div
           variants={fadeIn("up")}
@@ -333,10 +333,10 @@ const Jobs = () => {
           animate="show"
           className="text-center mb-10"
         >
-          <h1 className="text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight sm:text-5xl">
+          <h1 className="text-4xl font-bold text-[var(--cb-text)] tracking-tight sm:text-5xl font-display">
             Explore Opportunities
           </h1>
-          <p className="mt-4 text-xl text-gray-500 dark:text-gray-400">
+          <p className="mt-4 text-xl text-[var(--cb-text-muted)]">
             Discover your next career move with AI-powered matching.
           </p>
         </motion.div>
@@ -351,7 +351,7 @@ const Jobs = () => {
           role="search"
           aria-label="Job search"
         >
-          <div className="flex shadow-md rounded-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 focus-within:ring-2 focus-within:ring-blue-500">
+          <div className="flex rounded-full border border-[var(--cb-border)] bg-[var(--cb-surface)] shadow-sm focus-within:ring-2 focus-within:ring-[var(--cb-brand-500)]">
             <div className="relative flex-grow min-w-0">
               <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
                 <Search className="h-5 w-5 text-gray-400 dark:text-gray-500" />
@@ -362,7 +362,7 @@ const Jobs = () => {
                 placeholder="Search jobs by title or keyword..."
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                className="block w-full min-w-0 bg-white dark:bg-gray-800 pl-11 pr-4 py-4 border-transparent focus:ring-0 text-gray-900 dark:text-white placeholder-gray-500 dark:placeholder-gray-400 sm:text-lg"
+                className="block w-full min-w-0 bg-[var(--cb-surface)] pl-11 pr-4 py-4 border-transparent focus:ring-0 text-[var(--cb-text)] placeholder:text-[var(--cb-text-faint)] sm:text-lg"
               />
             </div>
             <button
@@ -439,7 +439,7 @@ const Jobs = () => {
             className="hidden lg:block w-full lg:w-1/4"
             aria-label="Job filters"
           >
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 sticky top-24 transition-colors duration-300">
+            <div className="sticky top-24 rounded-2xl border border-[var(--cb-border)] bg-[var(--cb-surface)] p-6 shadow-sm">
               <div className="flex items-center mb-6 border-b border-gray-100 dark:border-gray-700 pb-4">
                 <Filter className="h-5 w-5 text-gray-500 dark:text-gray-400 mr-2" />
                 <h2 className="text-lg font-bold text-gray-900 dark:text-white">Filters</h2>
@@ -458,7 +458,7 @@ const Jobs = () => {
             {state === "loading" ? (
               <div className="grid grid-cols-1 gap-6" aria-busy="true" aria-label="Loading jobs">
                 {Array.from({ length: 3 }).map((_, index) => (
-                  <div key={index} className="bg-white dark:bg-gray-800 rounded-2xl border border-gray-100 dark:border-gray-700 p-6 space-y-4">
+                  <div key={index} className="rounded-2xl border border-[var(--cb-border)] bg-[var(--cb-surface)] p-6 space-y-4">
                     <Skeleton className="h-6 w-2/3" />
                     <Skeleton className="h-4 w-1/2" />
                     <div className="flex gap-2">
@@ -469,7 +469,7 @@ const Jobs = () => {
                 ))}
               </div>
             ) : state === "error" ? (
-              <div role="alert" className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-red-200 dark:border-red-800 p-10 text-center">
+              <div role="alert" className="rounded-2xl border border-[var(--cb-danger)]/40 bg-[var(--cb-surface)] p-10 text-center shadow-sm">
                 <h3 className="text-lg font-semibold text-red-700 dark:text-red-400">Could not load jobs</h3>
                 <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{errorMessage}</p>
                 <button
@@ -480,7 +480,7 @@ const Jobs = () => {
                 </button>
               </div>
             ) : jobs.length === 0 ? (
-              <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-10 text-center transition-colors">
+              <div className="rounded-2xl border border-[var(--cb-border)] bg-[var(--cb-surface)] p-10 text-center shadow-sm">
                 <Briefcase className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 mb-4" />
                 {filtersActive ? (
                   <>
@@ -532,7 +532,7 @@ const Jobs = () => {
                     return (
                       <motion.article
                         variants={fadeIn("up")}
-                        className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm hover:shadow-md transition-all duration-300 border border-gray-100 dark:border-gray-700 p-6 flex flex-col md:flex-row md:items-center justify-between group relative overflow-hidden"
+                        className="cb-spotlight group relative flex flex-col justify-between overflow-hidden rounded-2xl border border-[var(--cb-border)] bg-[var(--cb-surface)] p-6 hover:border-[var(--cb-brand-500)]/50 md:flex-row md:items-center"
                         key={element._id}
                       >
                         <div className="flex-grow">

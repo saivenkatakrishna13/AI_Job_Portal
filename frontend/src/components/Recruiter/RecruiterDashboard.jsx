@@ -10,6 +10,7 @@ import { Briefcase, Users, CheckSquare, Clock } from "lucide-react";
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import { fadeIn, staggerContainer } from "../../utils/animations";
+import CountUp from "../ui/CountUp";
 
 const RecruiterDashboard = () => {
   const { user } = useContext(Context);
@@ -164,7 +165,7 @@ const RecruiterDashboard = () => {
             </div>
             <div>
               <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Jobs posted</p>
-              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{totalJobs}</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white"><CountUp value={totalJobs} /></p>
             </div>
           </motion.div>
 
@@ -174,7 +175,7 @@ const RecruiterDashboard = () => {
             </div>
             <div>
               <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Active jobs</p>
-              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{activeJobs}</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white"><CountUp value={activeJobs} /></p>
             </div>
           </motion.div>
           
@@ -184,7 +185,7 @@ const RecruiterDashboard = () => {
             </div>
             <div>
               <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Applications</p>
-              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{totalApps}</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white"><CountUp value={totalApps} /></p>
             </div>
           </motion.div>
 
@@ -193,9 +194,9 @@ const RecruiterDashboard = () => {
               <Clock size={28} />
             </div>
             <div>
-              <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Shortlisted + interview</p>
+              <p className="break-words text-sm font-medium leading-snug text-gray-500 dark:text-gray-400">Shortlisted + interview</p>
               <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">
-                {(statusCounts["Shortlisted"] || 0) + (statusCounts["Interview"] || 0)}
+                <CountUp value={(statusCounts["Shortlisted"] || 0) + (statusCounts["Interview"] || 0)} />
               </p>
             </div>
           </motion.div>
@@ -206,7 +207,7 @@ const RecruiterDashboard = () => {
             </div>
             <div>
               <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Hired</p>
-              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{statusCounts["Selected"] || 0}</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white"><CountUp value={statusCounts["Selected"] || 0} /></p>
             </div>
           </motion.div>
         </motion.div>

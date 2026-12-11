@@ -1,92 +1,113 @@
-import React from "react";
+import React, { useRef } from "react";
+import { motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import { FaFilePdf, FaBrain, FaHandshake, FaPaperPlane } from "react-icons/fa";
 
-import { motion } from "framer-motion";
-import { fadeIn, staggerContainer } from "../../utils/animations";
+const STEPS = [
+  {
+    icon: FaFilePdf,
+    title: "Upload a résumé",
+    body: "Add one PDF. No endless forms. It is stored on your profile for every future application.",
+    tint: "text-[var(--cb-brand-500)]",
+  },
+  {
+    icon: FaBrain,
+    title: "AI reads it",
+    body: "Groq extracts your skills and experience level so the match is based on what you can do.",
+    tint: "text-[var(--cb-accent-500)]",
+  },
+  {
+    icon: FaHandshake,
+    title: "See the match",
+    body: "Each job gets a score from your skills and its required skills, with the gaps listed.",
+    tint: "text-[var(--cb-success)]",
+  },
+  {
+    icon: FaPaperPlane,
+    title: "Apply",
+    body: "Apply sends your profile and résumé once. Employers see the AI match score beside it.",
+    tint: "text-[var(--cb-warning)]",
+  },
+];
 
 const HowItWorks = () => {
+  const ref = useRef(null);
+  const reduced = useReducedMotion();
+  const { scrollYProgress } = useScroll({
+    target: ref,
+    offset: ["start 70%", "end 40%"],
+  });
+  const lineLength = useTransform(scrollYProgress, [0, 1], [0, 1]);
+
   return (
-    <div className="py-20 bg-white dark:bg-gray-900 overflow-hidden relative transition-colors duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <motion.div 
-          variants={fadeIn("up")}
-          initial="hidden"
-          whileInView="show"
-          viewport={{ once: true, amount: 0.2 }}
+    <section
+      ref={ref}
+      aria-labelledby="how-heading"
+      className="relative overflow-hidden border-t border-[var(--cb-border)] bg-[var(--cb-bg)] py-20"
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <motion.div
+          initial={reduced ? false : { opacity: 0, y: 12 }}
+          whileInView={{ opacity: 1, y: 0 }}
+          viewport={{ once: true, amount: 0.3 }}
           className="text-center"
         >
-          <h2 className="text-base text-blue-600 dark:text-blue-500 font-semibold tracking-wide uppercase">The AI Workflow</h2>
-          <p className="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-4xl">
-            How It Works
+          <p className="text-sm font-semibold uppercase tracking-wide text-[var(--cb-brand-500)]">
+            The workflow
           </p>
-          <p className="mt-4 max-w-2xl text-xl text-gray-500 dark:text-gray-400 mx-auto">
-            Experience a frictionless job search driven by cutting-edge AI.
+          <h2 id="how-heading" className="mt-2 text-3xl font-bold tracking-tight text-[var(--cb-text)] sm:text-4xl">
+            How it works
+          </h2>
+          <p className="mx-auto mt-4 max-w-2xl text-lg text-[var(--cb-text-muted)]">
+            Four steps from a résumé to a real conversation with an employer.
           </p>
         </motion.div>
 
-        <div className="mt-20">
-          <motion.div 
-            variants={staggerContainer(0.2)}
-            initial="hidden"
-            whileInView="show"
-            viewport={{ once: true, amount: 0.1 }}
-            className="grid grid-cols-1 md:grid-cols-4 gap-10"
+        <div className="relative mt-16">
+          {/* The line draws itself as the section scrolls. */}
+          <svg
+            className="pointer-events-none absolute left-0 right-0 top-10 hidden h-2 w-full md:block"
+            viewBox="0 0 100 2"
+            preserveAspectRatio="none"
+            aria-hidden="true"
           >
-            
-            {/* Step 1 */}
-            <motion.div variants={fadeIn("up")} className="relative text-center group">
-              <div className="flex items-center justify-center w-20 h-20 mx-auto bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 rounded-2xl shadow-sm group-hover:scale-110 transition-transform duration-300">
-                <FaFilePdf size={32} />
-              </div>
-              <h3 className="mt-6 text-lg font-bold text-gray-900 dark:text-white">1. Upload Resume</h3>
-              <p className="mt-2 text-base text-gray-500 dark:text-gray-400">
-                Simply upload your PDF resume. No need to manually fill out endless forms.
-              </p>
-              {/* Connector line */}
-              <div className="hidden md:block absolute top-10 left-[60%] w-full h-0.5 bg-gray-200 dark:bg-gray-800 -z-10"></div>
-            </motion.div>
+            <line x1="0" y1="1" x2="100" y2="1" stroke="var(--cb-border)" strokeWidth="0.5" strokeDasharray="1 1" />
+            <motion.line
+              x1="0"
+              y1="1"
+              x2="100"
+              y2="1"
+              stroke="var(--cb-brand-500)"
+              strokeWidth="0.6"
+              style={{ pathLength: reduced ? 1 : lineLength }}
+            />
+          </svg>
 
-            {/* Step 2 */}
-            <motion.div variants={fadeIn("up")} className="relative text-center group">
-              <div className="flex items-center justify-center w-20 h-20 mx-auto bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 rounded-2xl shadow-sm group-hover:scale-110 transition-transform duration-300">
-                <FaBrain size={32} />
-              </div>
-              <h3 className="mt-6 text-lg font-bold text-gray-900 dark:text-white">2. AI Analysis</h3>
-              <p className="mt-2 text-base text-gray-500 dark:text-gray-400">
-                Groq extracts your skills, assesses your experience level, and identifies your strengths.
-              </p>
-              {/* Connector line */}
-              <div className="hidden md:block absolute top-10 left-[60%] w-full h-0.5 bg-gray-200 dark:bg-gray-800 -z-10"></div>
-            </motion.div>
-
-            {/* Step 3 */}
-            <motion.div variants={fadeIn("up")} className="relative text-center group">
-              <div className="flex items-center justify-center w-20 h-20 mx-auto bg-emerald-50 dark:bg-emerald-900/30 text-emerald-600 dark:text-emerald-400 rounded-2xl shadow-sm group-hover:scale-110 transition-transform duration-300">
-                <FaHandshake size={32} />
-              </div>
-              <h3 className="mt-6 text-lg font-bold text-gray-900 dark:text-white">3. Smart Matching</h3>
-              <p className="mt-2 text-base text-gray-500 dark:text-gray-400">
-                Your profile is compared with every job on the board, and each role gets a match score.
-              </p>
-              {/* Connector line */}
-              <div className="hidden md:block absolute top-10 left-[60%] w-full h-0.5 bg-gray-200 dark:bg-gray-800 -z-10"></div>
-            </motion.div>
-
-            {/* Step 4 */}
-            <motion.div variants={fadeIn("up")} className="relative text-center group">
-              <div className="flex items-center justify-center w-20 h-20 mx-auto bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-2xl shadow-sm group-hover:scale-110 transition-transform duration-300">
-                <FaPaperPlane size={32} />
-              </div>
-              <h3 className="mt-6 text-lg font-bold text-gray-900 dark:text-white">4. Apply</h3>
-              <p className="mt-2 text-base text-gray-500 dark:text-gray-400">
-                With a résumé on file, Apply Now sends one application with your profile. Employers see your AI match score.
-              </p>
-            </motion.div>
-
-          </motion.div>
+          <div className="grid grid-cols-1 gap-10 md:grid-cols-4">
+            {STEPS.map((step, index) => {
+              const Icon = step.icon;
+              return (
+                <motion.div
+                  key={step.title}
+                  initial={reduced ? false : { opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, amount: 0.3 }}
+                  transition={{ delay: index * 0.1, duration: 0.4 }}
+                  className="relative text-center"
+                >
+                  <div className="relative z-10 mx-auto flex h-20 w-20 items-center justify-center rounded-2xl border border-[var(--cb-border)] bg-[var(--cb-surface)] shadow-sm">
+                    <Icon size={30} className={step.tint} aria-hidden="true" />
+                  </div>
+                  <h3 className="mt-6 text-lg font-bold text-[var(--cb-text)]">
+                    {index + 1}. {step.title}
+                  </h3>
+                  <p className="mt-2 text-sm text-[var(--cb-text-muted)]">{step.body}</p>
+                </motion.div>
+              );
+            })}
+          </div>
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 

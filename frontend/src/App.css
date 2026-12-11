@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Design tokens (master prompt §8 F1) — additive, no class renamed. */
+/* Design tokens — additive, no class renamed. */
 @import "./design/tokens.css";
 
 /* 
@@ -9,16 +9,30 @@
 */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Ensure html/body take the correct background in both modes */
+/* ---------------------------------------------------------------- base ---- */
 html {
-  background-color: white;
-  color: #111827;
+  background-color: var(--cb-bg);
+  color: var(--cb-text);
   transition: background-color 0.2s, color 0.2s;
+  scroll-behavior: smooth;
 }
 
 html.dark {
-  background-color: #111827;
-  color: #f9fafb;
+  background-color: var(--cb-bg);
+  color: var(--cb-text);
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--cb-font-body);
+  font-feature-settings: "cv11", "ss01";
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, h5, h6, .font-display {
+  font-family: var(--cb-font-display);
+  letter-spacing: -0.02em;
 }
 
 /* Smooth theme transitions across all elements */
@@ -35,11 +49,11 @@ html.dark {
 
 /* Visible keyboard focus on every interactive element, in both themes. */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 2px solid #2563eb;
+  outline: 2px solid var(--cb-focus-ring);
   outline-offset: 2px;
 }
 .dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline-color: #60a5fa;
+  outline-color: var(--cb-focus-ring);
 }
 
 /* Anchor targets must clear the fixed navigation bar. */
@@ -47,19 +61,127 @@ html.dark {
   scroll-margin-top: 6rem;
 }
 
+/* --------------------------------------------------------- brand atoms ---- */
+.cb-aurora {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.cb-aurora::before,
+.cb-aurora::after {
+  content: "";
+  position: absolute;
+  width: 46rem;
+  height: 46rem;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.5;
+}
+.cb-aurora::before {
+  top: -18rem;
+  right: -12rem;
+  background: radial-gradient(circle at center, rgba(79, 124, 255, 0.55), transparent 65%);
+}
+.cb-aurora::after {
+  bottom: -22rem;
+  left: -14rem;
+  background: radial-gradient(circle at center, rgba(139, 92, 246, 0.5), transparent 65%);
+}
+.dark .cb-aurora::before,
+.dark .cb-aurora::after { opacity: 0.38; }
+
+.cb-grid {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.10) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.10) 1px, transparent 1px);
+  background-size: 56px 56px;
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, #000 40%, transparent 100%);
+}
+.dark .cb-grid {
+  background-image:
+    linear-gradient(to right, rgba(148, 163, 184, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(148, 163, 184, 0.07) 1px, transparent 1px);
+}
+
+.cb-glass {
+  background: color-mix(in srgb, var(--cb-surface) 72%, transparent);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+}
+
+.cb-gradient-border {
+  position: relative;
+  background:
+    linear-gradient(var(--cb-surface-elevated), var(--cb-surface-elevated)) padding-box,
+    linear-gradient(135deg, rgba(79, 124, 255, 0.6), rgba(139, 92, 246, 0.55), transparent 70%) border-box;
+  border: 1px solid transparent;
+}
+
+.cb-glow {
+  box-shadow: 0 0 0 1px rgba(79, 124, 255, 0.18), 0 18px 50px -20px rgba(79, 124, 255, 0.55);
+}
+
+.cb-text-gradient {
+  background: linear-gradient(115deg, var(--cb-brand-500), var(--cb-accent-500) 65%, #38bdf8);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Card that tilts and shows a cursor spotlight (landing/feature/job cards). */
+.cb-spotlight {
+  position: relative;
+  transition: transform 250ms var(--cb-ease-out), box-shadow 250ms var(--cb-ease-out);
+}
+.cb-spotlight::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  opacity: 0;
+  transition: opacity 250ms ease;
+  background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 50%), rgba(79, 124, 255, 0.16), transparent 60%);
+  pointer-events: none;
+}
+.cb-spotlight:hover::after { opacity: 1; }
+
+.cb-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  z-index: 70;
+  transform-origin: 0 50%;
+  background: linear-gradient(90deg, var(--cb-brand-500), var(--cb-accent-500));
+}
+
 /* react-select (the Country field): the selected value must stay readable in
    both themes. The component draws these parts with inline styles, so the
    theme overrides need !important. */
-.react-select__single-value { color: #111827 !important; }
-.react-select__input-container { color: #111827 !important; }
-.react-select__placeholder { color: #6b7280 !important; }
-.dark .react-select__single-value { color: #f9fafb !important; }
-.dark .react-select__input-container { color: #f9fafb !important; }
-.dark .react-select__placeholder { color: #9ca3af !important; }
-.dark .react-select__control { background-color: #374151 !important; border-color: #4b5563 !important; }
-.dark .react-select__menu { background-color: #1f2937 !important; }
-.dark .react-select__option { background-color: #1f2937 !important; color: #f9fafb !important; }
-.dark .react-select__option--is-focused { background-color: #374151 !important; }
-.dark .react-select__option--is-selected { background-color: #2563eb !important; color: #ffffff !important; }
+.react-select__single-value { color: var(--cb-text) !important; }
+.react-select__input-container { color: var(--cb-text) !important; }
+.react-select__placeholder { color: var(--cb-text-muted) !important; }
+.dark .react-select__single-value { color: var(--cb-text) !important; }
+.dark .react-select__input-container { color: var(--cb-text) !important; }
+.dark .react-select__placeholder { color: var(--cb-text-muted) !important; }
+.dark .react-select__control { background-color: #151d33 !important; border-color: #2a3552 !important; }
+.dark .react-select__menu { background-color: #0f1629 !important; }
+.dark .react-select__option { background-color: #0f1629 !important; color: #f1f5f9 !important; }
+.dark .react-select__option--is-focused { background-color: #1b2540 !important; }
+.dark .react-select__option--is-selected { background-color: #4f7cff !important; color: #ffffff !important; }
 .dark .react-select__indicator { color: #9ca3af !important; }
-.dark .react-select__indicator-separator { background-color: #4b5563 !important; }
+.dark .react-select__indicator-separator { background-color: #2a3552 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+}

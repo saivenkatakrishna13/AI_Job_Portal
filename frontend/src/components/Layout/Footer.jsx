@@ -30,14 +30,21 @@ function Footer() {
         ];
 
   return (
-    <footer className="bg-slate-950 border-t border-slate-800 mt-auto">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+    <footer className="mt-auto border-t border-[var(--cb-border)] bg-[var(--cb-surface)]">
+      <div className="mx-auto max-w-7xl px-4 py-12 pb-24 sm:px-6 md:pb-12 lg:px-8">
         <div className="flex flex-col gap-8 md:flex-row md:items-start md:justify-between">
           <div>
-            <p className="text-2xl font-extrabold tracking-tight text-white">
-              Career<span className="text-blue-400">Bridge</span>
+            <p className="flex items-center gap-2 text-xl font-bold tracking-tight text-[var(--cb-text)] font-display">
+              <span className="inline-flex h-7 w-7 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--cb-brand-500)] to-[var(--cb-accent-500)] text-white">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M3 17c4-7 14-7 18 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                  <circle cx="4" cy="17" r="1.6" fill="currentColor" />
+                  <circle cx="20" cy="17" r="1.6" fill="currentColor" />
+                </svg>
+              </span>
+              Career<span className="text-[var(--cb-brand-500)]">Bridge</span>
             </p>
-            <p className="mt-2 max-w-sm text-sm text-gray-400">
+            <p className="mt-2 max-w-sm text-sm text-[var(--cb-text-muted)]">
               AI-assisted job matching for candidates and employers. One account,
               one place for jobs, applications and interview preparation.
             </p>
@@ -47,14 +54,14 @@ function Footer() {
               <Link
                 key={link.to}
                 to={link.to}
-                className="text-sm text-gray-300 hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 focus-visible:ring-offset-2 focus-visible:ring-offset-slate-950 rounded"
+                className="rounded text-sm text-[var(--cb-text-muted)] hover:text-[var(--cb-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]"
               >
                 {link.label}
               </Link>
             ))}
           </nav>
         </div>
-        <p className="mt-8 text-center text-xs text-gray-500">
+        <p className="mt-10 text-center text-xs text-[var(--cb-text-faint)]">
           © {new Date().getFullYear()} CareerBridge. All rights reserved.
         </p>
       </div>

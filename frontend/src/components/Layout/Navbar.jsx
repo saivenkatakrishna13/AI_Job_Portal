@@ -1,35 +1,61 @@
 import React, { useContext, useEffect, useState } from "react";
 import { Context } from "../../main";
-import { ThemeContext } from "../../context/ThemeContext";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import api from "../../utils/api";
 import toast from "react-hot-toast";
 import { GiHamburgerMenu } from "react-icons/gi";
 import { AiOutlineClose } from "react-icons/ai";
-import { Sun, Moon, Bell } from "lucide-react";
+import { Bell, Search, Command } from "lucide-react";
+import { motion } from "framer-motion";
 import Avatar from "../ui/Avatar";
 import Dropdown from "../ui/Dropdown";
+import ThemeToggle from "../site/ThemeToggle";
 
-const navLinkClass =
-  "text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 font-medium transition-colors";
-const mobileLinkClass =
-  "block px-3 py-2 rounded-md text-base font-medium text-gray-700 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 hover:bg-gray-50 dark:hover:bg-gray-800";
+const NavItem = ({ to, children, end = false }) => (
+  <NavLink
+    to={to}
+    end={end}
+    className={({ isActive }) =>
+      `relative px-1 py-2 text-sm font-medium transition-colors ${
+        isActive
+          ? "text-[var(--cb-text)]"
+          : "text-[var(--cb-text-muted)] hover:text-[var(--cb-text)]"
+      }`
+    }
+  >
+    {({ isActive }) => (
+      <>
+        {children}
+        {isActive ? (
+          <motion.span
+            layoutId="nav-underline"
+            className="absolute -bottom-0.5 left-0 right-0 h-0.5 rounded-full bg-[var(--cb-brand-500)]"
+            transition={{ type: "spring", stiffness: 420, damping: 34 }}
+          />
+        ) : null}
+      </>
+    )}
+  </NavLink>
+);
 
 const Navbar = () => {
   const [show, setShow] = useState(false);
-  const { isAuthorized, setIsAuthorized, user, setUser, setGreeting } =
-    useContext(Context);
-  const { theme, toggleTheme } = useContext(ThemeContext);
+  const [scrolled, setScrolled] = useState(false);
+  const { isAuthorized, setIsAuthorized, user, setUser, setGreeting } = useContext(Context);
   const navigateTo = useNavigate();
 
-  // Notification bell (Part C Phase 9): unread badge + dropdown panel.
-  // The bell renders TWICE (desktop menu + mobile top row), so outside-click
-  // detection uses a data attribute instead of a ref — a single ref would
-  // point at only one instance and count clicks in the other as "outside",
-  // closing the panel before its own click could fire.
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+
+  const isEmployer = user?.role === "Employer";
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 12);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const fetchNotifications = async () => {
     try {
@@ -37,7 +63,7 @@ const Navbar = () => {
       setNotifications(res.data.notifications || []);
       setUnreadCount(res.data.unreadCount || 0);
     } catch {
-      // Badge simply stays as-is if the fetch fails (e.g. session expired).
+      // Badge stays as-is if the fetch fails (e.g. session expired).
     }
   };
 
@@ -51,7 +77,6 @@ const Navbar = () => {
     }
   }, [isAuthorized]);
 
-  // Close the panel when clicking anywhere outside a bell instance.
   useEffect(() => {
     const handleOutsideClick = (event) => {
       if (!event.target.closest || !event.target.closest("[data-notif-bell]")) {
@@ -65,7 +90,7 @@ const Navbar = () => {
   const toggleNotifications = () => {
     setNotifOpen((open) => {
       const next = !open;
-      if (next) fetchNotifications(); // refresh whenever the panel opens
+      if (next) fetchNotifications();
       return next;
     });
   };
@@ -88,37 +113,24 @@ const Navbar = () => {
       toast.error(error.response?.data?.message || "Logged out.");
     } finally {
       setUser({});
-      // Reset the one-time greeting with the session (report §8.2).
       setGreeting(null);
       setIsAuthorized(false);
       navigateTo("/login");
     }
   };
 
-  const themeToggleButton = (
-    <button
-      onClick={toggleTheme}
-      className="p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-      aria-label="Toggle Dark Mode"
-    >
-      {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
-    </button>
-  );
-
-  // Bell + dropdown. Rendered in BOTH the desktop menu and the mobile top
-  // row (same pattern as the theme toggle).
   const notificationsBell = isAuthorized ? (
     <div className="relative" data-notif-bell="">
       <button
         onClick={toggleNotifications}
         aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : "Notifications"}
         aria-expanded={notifOpen}
-        className="relative p-2 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+        className="relative inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--cb-border)] text-[var(--cb-text-muted)] transition-colors hover:text-[var(--cb-brand-500)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]"
       >
-        <Bell size={20} />
+        <Bell size={18} />
         {unreadCount > 0 && (
           <span
-            className="absolute -top-0.5 -right-0.5 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-[10px] font-bold flex items-center justify-center"
+            className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[var(--cb-danger)] text-white text-[10px] font-bold flex items-center justify-center"
             aria-hidden="true"
           >
             {unreadCount > 9 ? "9+" : unreadCount}
@@ -127,13 +139,17 @@ const Navbar = () => {
       </button>
 
       {notifOpen && (
-        <div className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] bg-white dark:bg-gray-800 rounded-xl shadow-xl border border-gray-200 dark:border-gray-700 z-50 overflow-hidden">
-          <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
-            <h4 className="text-sm font-bold text-gray-900 dark:text-white">Notifications</h4>
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="absolute right-0 mt-2 w-80 max-w-[calc(100vw-2rem)] overflow-hidden rounded-xl border border-[var(--cb-border)] bg-[var(--cb-surface-elevated)] shadow-xl z-50"
+        >
+          <div className="flex items-center justify-between border-b border-[var(--cb-border)] px-4 py-3">
+            <h4 className="text-sm font-bold text-[var(--cb-text)]">Notifications</h4>
             {unreadCount > 0 && (
               <button
                 onClick={markAllRead}
-                className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline focus:outline-none"
+                className="text-xs font-medium text-[var(--cb-brand-500)] hover:underline focus:outline-none"
               >
                 Mark all as read
               </button>
@@ -141,7 +157,7 @@ const Navbar = () => {
           </div>
           <div className="max-h-80 overflow-y-auto">
             {notifications.length === 0 ? (
-              <p className="px-4 py-6 text-sm text-gray-500 dark:text-gray-400 text-center">
+              <p className="px-4 py-6 text-center text-sm text-[var(--cb-text-muted)]">
                 You're all caught up.
               </p>
             ) : (
@@ -149,25 +165,23 @@ const Navbar = () => {
                 {notifications.map((n) => (
                   <li
                     key={n._id}
-                    className={`px-4 py-3 border-b border-gray-50 dark:border-gray-700/50 last:border-0 ${n.read ? "" : "bg-blue-50/60 dark:bg-blue-900/10"}`}
+                    className={`border-b border-[var(--cb-border)]/60 px-4 py-3 last:border-0 ${
+                      n.read ? "" : "bg-[var(--cb-brand-500)]/5"
+                    }`}
                   >
                     <div className="flex items-start gap-2">
                       {!n.read && (
-                        <span className="mt-1.5 h-2 w-2 rounded-full bg-blue-500 shrink-0" aria-hidden="true" />
+                        <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-[var(--cb-brand-500)]" aria-hidden="true" />
                       )}
                       <div className={n.read ? "pl-4" : ""}>
                         <Link
-                          to={
-                            user?.role === "Employer" && n.job
-                              ? `/applications/me?jobId=${n.job}`
-                              : "/applications/me"
-                          }
+                          to={isEmployer && n.job ? `/applications/me?jobId=${n.job}` : "/applications/me"}
                           onClick={() => setNotifOpen(false)}
-                          className="block text-sm text-gray-800 dark:text-gray-200 hover:text-blue-600 dark:hover:text-blue-400 hover:underline"
+                          className="block text-sm text-[var(--cb-text)] hover:text-[var(--cb-brand-500)] hover:underline"
                         >
                           {n.message}
                         </Link>
-                        <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                        <p className="mt-0.5 text-xs text-[var(--cb-text-faint)]">
                           {new Date(n.createdAt).toLocaleString([], {
                             month: "short",
                             day: "numeric",
@@ -182,13 +196,11 @@ const Navbar = () => {
               </ul>
             )}
           </div>
-        </div>
+        </motion.div>
       )}
     </div>
   ) : null;
 
-  // Avatar menu (master prompt §8 F3): name + role, quick links, theme, logout.
-  // It sits BESIDE the existing LOGOUT button and bell, so no nav item is lost.
   const profileMenu = isAuthorized ? (
     <Dropdown
       align="right"
@@ -199,133 +211,130 @@ const Navbar = () => {
           aria-expanded={open}
           aria-haspopup="menu"
           aria-label="Account menu"
-          className="flex items-center gap-2 rounded-full p-1 pr-2 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+          className="flex items-center gap-2 rounded-full p-1 pr-2 transition-colors hover:bg-[var(--cb-surface-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]"
         >
           <Avatar name={user?.name || user?.email || "User"} size="sm" />
-          <span className="hidden lg:block max-w-[9rem] truncate text-sm font-medium text-gray-700 dark:text-gray-200">
+          <span className="hidden max-w-[9rem] truncate text-sm font-medium text-[var(--cb-text)] lg:block">
             {user?.name || "Account"}
           </span>
         </button>
       )}
     >
-      <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-700">
-        <p className="text-sm font-semibold text-gray-900 dark:text-white truncate">
-          {user?.name || "Account"}
-        </p>
-        <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
-          {user?.role || user?.email}
-        </p>
+      <div className="border-b border-[var(--cb-border)] px-4 py-3">
+        <p className="truncate text-sm font-semibold text-[var(--cb-text)]">{user?.name || "Account"}</p>
+        <p className="truncate text-xs text-[var(--cb-text-muted)]">{user?.role || user?.email}</p>
       </div>
-      <Link
-        to={user?.role === "Employer" ? "/recruiter/dashboard" : "/candidate/dashboard"}
-        className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-      >
+      <Link to={isEmployer ? "/recruiter/dashboard" : "/candidate/dashboard"} className="block px-4 py-2 text-sm text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">
         Dashboard
       </Link>
-      <Link
-        to="/applications/me"
-        className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-      >
-        {user?.role === "Employer" ? "Applicants" : "My applications"}
+      <Link to="/applications/me" className="block px-4 py-2 text-sm text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">
+        {isEmployer ? "Applicants" : "My applications"}
       </Link>
-      <Link
-        to="/profile"
-        className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-      >
+      <Link to="/profile" className="block px-4 py-2 text-sm text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">
         My profile
       </Link>
-      {user?.role === "Employer" ? (
-        <Link
-          to="/job/me"
-          className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-        >
-          My jobs
-        </Link>
+      {isEmployer ? (
+        <Link to="/job/me" className="block px-4 py-2 text-sm text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">My jobs</Link>
       ) : (
-        <Link
-          to="/job/saved"
-          className="block px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-        >
-          Saved jobs
-        </Link>
+        <Link to="/job/saved" className="block px-4 py-2 text-sm text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">Saved jobs</Link>
       )}
-      <button
-        type="button"
-        onClick={toggleTheme}
-        className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700"
-      >
-        Switch to {theme === "dark" ? "light" : "dark"} mode
-      </button>
-      <button
-        type="button"
-        onClick={handleLogout}
-        className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-      >
+      <button type="button" onClick={handleLogout} className="w-full px-4 py-2 text-left text-sm text-[var(--cb-danger)] hover:bg-[var(--cb-danger)]/10">
         Log out
       </button>
     </Dropdown>
   ) : null;
 
-  // Logged-out visitors still get the full sticky bar (landing page needs a
-  // role-aware CTA: Login/Register) — it no longer disappears for guests.
+  const desktopLinks = (
+    <>
+      <NavItem to="/" end>Home</NavItem>
+      <NavItem to="/job/getall">All jobs</NavItem>
+      {isAuthorized ? (
+        <>
+          <NavItem to="/applications/me">{isEmployer ? "Applicants" : "Applications"}</NavItem>
+          {isEmployer ? (
+            <>
+              <NavItem to="/recruiter/dashboard">Dashboard</NavItem>
+              <NavItem to="/job/post">Post job</NavItem>
+            </>
+          ) : (
+            <>
+              <NavItem to="/candidate/dashboard">Dashboard</NavItem>
+              <NavItem to="/job/saved">Saved jobs</NavItem>
+            </>
+          )}
+        </>
+      ) : null}
+    </>
+  );
+
   return (
-    <nav className="fixed w-full z-50 top-0 transition-colors duration-300 backdrop-blur-md bg-white/80 dark:bg-gray-900/90 border-b border-gray-200 dark:border-gray-800 shadow-sm">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
+    <nav
+      className={`fixed inset-x-0 top-0 z-[var(--cb-z-nav)] transition-all duration-300 ${
+        scrolled
+          ? "border-b border-[var(--cb-border)] bg-[var(--cb-surface)]/80 backdrop-blur-xl shadow-sm"
+          : "border-b border-transparent bg-transparent"
+      }`}
+    >
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        <div className="flex h-16 items-center justify-between">
           {/* Logo */}
-          <div className="flex-shrink-0 flex items-center">
-            <Link
-              to="/"
-              className="text-2xl font-extrabold text-blue-600 dark:text-blue-500 tracking-tight focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+          <Link
+            to="/"
+            aria-label="CareerBridge home"
+            className="flex items-center gap-2 rounded focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]"
+          >
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[var(--cb-brand-500)] to-[var(--cb-accent-500)] text-white shadow-sm">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M3 17c4-7 14-7 18 0" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                <circle cx="4" cy="17" r="1.6" fill="currentColor" />
+                <circle cx="20" cy="17" r="1.6" fill="currentColor" />
+              </svg>
+            </span>
+            <span className="text-xl font-bold tracking-tight text-[var(--cb-text)] font-display">
+              Career<span className="text-[var(--cb-brand-500)]">Bridge</span>
+            </span>
+          </Link>
+
+          {/* Desktop links */}
+          <div className="hidden items-center gap-6 md:flex">
+            {desktopLinks}
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }))}
+              className="hidden items-center gap-1.5 rounded-full border border-[var(--cb-border)] px-3 py-1.5 text-xs text-[var(--cb-text-muted)] transition-colors hover:text-[var(--cb-brand-500)] lg:flex"
+              aria-label="Open command palette"
             >
-              Career<span className="text-gray-900 dark:text-white">Bridge</span>
-            </Link>
+              <Search size={14} />
+              <span>Search</span>
+              <kbd className="rounded border border-[var(--cb-border)] px-1 text-[10px]">⌘K</kbd>
+            </button>
           </div>
 
-          {/* Desktop Menu */}
-          <div className="hidden md:flex md:items-center md:space-x-8">
-            <Link to={"/"} className={navLinkClass}>HOME</Link>
-            <Link to={"/job/getall"} className={navLinkClass}>ALL JOBS</Link>
-
+          {/* Right actions */}
+          <div className="hidden items-center gap-2.5 md:flex">
+            {notificationsBell}
+            <ThemeToggle />
             {isAuthorized ? (
               <>
-                <Link to={"/applications/me"} className={navLinkClass}>
-                  {user && user.role === "Employer" ? "APPLICANTS" : "MY APPLICATIONS"}
-                </Link>
-                {user && user.role === "Employer" ? (
-                  <>
-                    <Link to={"/recruiter/dashboard"} className={navLinkClass}>DASHBOARD</Link>
-                    <Link to={"/job/post"} className={navLinkClass}>POST JOB</Link>
-                    <Link to={"/job/me"} className={navLinkClass}>MY JOBS</Link>
-                  </>
-                ) : (
-                  <>
-                    <Link to={"/candidate/dashboard"} className={navLinkClass}>DASHBOARD</Link>
-                    <Link to={"/job/saved"} className={navLinkClass}>SAVED JOBS</Link>
-                  </>
-                )}
                 {profileMenu}
-                {notificationsBell}
-                {themeToggleButton}
                 <button
                   onClick={handleLogout}
-                  className="ml-4 inline-flex items-center justify-center px-4 py-2 border border-transparent rounded-full shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-all hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  className="ml-1 inline-flex items-center justify-center rounded-full bg-[var(--cb-brand-500)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--cb-brand-600)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)] focus-visible:ring-offset-2"
                 >
-                  LOGOUT
+                  Logout
                 </button>
               </>
             ) : (
               <>
-                {themeToggleButton}
                 <Link
                   to="/login"
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-full text-sm font-medium text-blue-600 dark:text-blue-400 border border-blue-600 dark:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors"
+                  className="inline-flex items-center justify-center rounded-full border border-[var(--cb-border)] px-4 py-2 text-sm font-semibold text-[var(--cb-text)] transition-colors hover:border-[var(--cb-brand-500)] hover:text-[var(--cb-brand-500)]"
                 >
                   Login
                 </Link>
                 <Link
                   to="/register"
-                  className="inline-flex items-center justify-center px-4 py-2 rounded-full shadow-sm text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 transition-all hover:shadow-md"
+                  className="inline-flex items-center justify-center rounded-full bg-[var(--cb-brand-500)] px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-[var(--cb-brand-600)]"
                 >
                   Register
                 </Link>
@@ -333,74 +342,79 @@ const Navbar = () => {
             )}
           </div>
 
-          {/* Mobile menu button */}
-          <div className="flex items-center md:hidden space-x-4">
+          {/* Mobile actions */}
+          <div className="flex items-center gap-2 md:hidden">
             {notificationsBell}
-            {themeToggleButton}
+            <ThemeToggle />
             <button
               onClick={() => setShow(!show)}
-              className="text-gray-700 dark:text-gray-300 hover:text-blue-600 focus:outline-none"
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--cb-border)] text-[var(--cb-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]"
               aria-label={show ? "Close menu" : "Open menu"}
               aria-expanded={show}
             >
-              {show ? <AiOutlineClose size={24} /> : <GiHamburgerMenu size={24} />}
+              {show ? <AiOutlineClose size={20} /> : <GiHamburgerMenu size={20} />}
             </button>
           </div>
         </div>
       </div>
 
-      {/* Mobile Menu */}
+      {/* Mobile menu */}
       {show && (
-        <div className="md:hidden bg-white dark:bg-gray-900 border-b border-gray-200 dark:border-gray-800">
-          <div className="px-2 pt-2 pb-3 space-y-1 sm:px-3 flex flex-col">
-            <Link to={"/"} onClick={() => setShow(false)} className={mobileLinkClass}>HOME</Link>
-            <Link to={"/job/getall"} onClick={() => setShow(false)} className={mobileLinkClass}>ALL JOBS</Link>
-
+        <motion.div
+          initial={{ opacity: 0, height: 0 }}
+          animate={{ opacity: 1, height: "auto" }}
+          className="overflow-hidden border-b border-[var(--cb-border)] bg-[var(--cb-surface)] md:hidden"
+        >
+          <div className="flex flex-col gap-1 px-3 py-3">
+            <button
+              type="button"
+              onClick={() => {
+                setShow(false);
+                window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", metaKey: true }));
+              }}
+              className="flex items-center gap-2 rounded-lg border border-[var(--cb-border)] px-3 py-2.5 text-sm text-[var(--cb-text-muted)]"
+            >
+              <Command size={16} /> Command palette
+            </button>
+            <Link to="/" onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">Home</Link>
+            <Link to="/job/getall" onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">All jobs</Link>
             {isAuthorized ? (
               <>
-                <Link to={"/applications/me"} onClick={() => setShow(false)} className={mobileLinkClass}>
-                  {user && user.role === "Employer" ? "APPLICANTS" : "MY APPLICATIONS"}
+                <Link to="/applications/me" onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">
+                  {isEmployer ? "Applicants" : "My applications"}
                 </Link>
-                {user && user.role === "Employer" ? (
+                <Link to={isEmployer ? "/recruiter/dashboard" : "/candidate/dashboard"} onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">Dashboard</Link>
+                {isEmployer ? (
                   <>
-                    <Link to={"/recruiter/dashboard"} onClick={() => setShow(false)} className={mobileLinkClass}>DASHBOARD</Link>
-                    <Link to={"/job/post"} onClick={() => setShow(false)} className={mobileLinkClass}>POST JOB</Link>
-                    <Link to={"/job/me"} onClick={() => setShow(false)} className={mobileLinkClass}>MY JOBS</Link>
+                    <Link to="/job/post" onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">Post job</Link>
+                    <Link to="/job/me" onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">My jobs</Link>
                   </>
                 ) : (
-                  <>
-                    <Link to={"/candidate/dashboard"} onClick={() => setShow(false)} className={mobileLinkClass}>DASHBOARD</Link>
-                    <Link to={"/job/saved"} onClick={() => setShow(false)} className={mobileLinkClass}>SAVED JOBS</Link>
-                  </>
+                  <Link to="/job/saved" onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">Saved jobs</Link>
                 )}
-                <Link to={"/profile"} onClick={() => setShow(false)} className={mobileLinkClass}>MY PROFILE</Link>
+                <Link to="/profile" onClick={() => setShow(false)} className="rounded-lg px-3 py-2.5 text-sm font-medium text-[var(--cb-text)] hover:bg-[var(--cb-surface-muted)]">My profile</Link>
                 <button
-                  onClick={() => { handleLogout(); setShow(false); }}
-                  className="mt-4 w-full text-left block px-3 py-2 rounded-md text-base font-medium text-white bg-blue-600 hover:bg-blue-700"
+                  onClick={() => {
+                    handleLogout();
+                    setShow(false);
+                  }}
+                  className="mt-2 w-full rounded-lg bg-[var(--cb-brand-500)] px-3 py-2.5 text-sm font-semibold text-white hover:bg-[var(--cb-brand-600)]"
                 >
-                  LOGOUT
+                  Logout
                 </button>
               </>
             ) : (
-              <div className="flex gap-3 px-3 py-2">
-                <Link
-                  to="/login"
-                  onClick={() => setShow(false)}
-                  className="flex-1 text-center px-4 py-2 rounded-full text-sm font-medium text-blue-600 border border-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:border-blue-400 dark:hover:bg-blue-900/30"
-                >
+              <div className="mt-2 flex gap-2">
+                <Link to="/login" onClick={() => setShow(false)} className="flex-1 rounded-full border border-[var(--cb-border)] px-4 py-2 text-center text-sm font-semibold text-[var(--cb-text)]">
                   Login
                 </Link>
-                <Link
-                  to="/register"
-                  onClick={() => setShow(false)}
-                  className="flex-1 text-center px-4 py-2 rounded-full text-sm font-medium text-white bg-blue-600 hover:bg-blue-700"
-                >
+                <Link to="/register" onClick={() => setShow(false)} className="flex-1 rounded-full bg-[var(--cb-brand-500)] px-4 py-2 text-center text-sm font-semibold text-white">
                   Register
                 </Link>
               </div>
             )}
           </div>
-        </div>
+        </motion.div>
       )}
     </nav>
   );
