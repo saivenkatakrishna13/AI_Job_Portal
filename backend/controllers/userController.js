@@ -5,7 +5,7 @@ import { Job } from "../models/jobSchema.js";
 import { SavedJob } from "../models/savedJobSchema.js";
 import { Notification } from "../models/notificationSchema.js";
 import ErrorHandler from "../middlewares/error.js";
-import { sendToken } from "../utils/jwtToken.js";
+import { sendToken, clearTokenCookie } from "../utils/jwtToken.js";
 
 export const register = catchAsyncErrors(async (req, res, next) => {
   const { name, email, phone, password, role } = req.body;
@@ -48,17 +48,12 @@ export const login = catchAsyncErrors(async (req, res, next) => {
 });
 
 export const logout = catchAsyncErrors(async (req, res, next) => {
-  res
-    .status(201)
-    .cookie("token", "", {
-      httpOnly: true,
-      expires: new Date(0),
-      path: "/",
-    })
-    .json({
-      success: true,
-      message: "Logged Out Successfully !",
-    });
+  // Cleared with the same attributes it was set with (see clearTokenCookie),
+  // otherwise some browsers keep the cookie and the user stays signed in.
+  clearTokenCookie(res).status(201).json({
+    success: true,
+    message: "Logged Out Successfully !",
+  });
 });
 
 
@@ -281,8 +276,7 @@ export const deleteMe = catchAsyncErrors(async (req, res, next) => {
   await Job.deleteMany({ postedBy: user._id });
   await user.deleteOne();
 
-  res
-    .clearCookie("token", { path: "/" })
+  clearTokenCookie(res)
     .status(200)
     .json({ success: true, message: "Account deleted successfully !" });
 });
