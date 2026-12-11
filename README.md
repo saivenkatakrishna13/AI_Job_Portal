@@ -69,11 +69,11 @@ A premium AI-driven recruitment platform built on the MERN stack (MongoDB, Expre
    # AI_MOCK_MODE=true forces canned answers; unset = live when a key is set, mock otherwise
    ```
 
-   - In the `frontend` directory, create a `.env` file based on `.env.example`:
-
-   ```env
-   VITE_API_URL=http://localhost:4000/api/v1
-   ```
+   - The frontend needs **no** `.env` file for local development: it calls the
+     API on its own origin (`/api/v1`) and Vite proxies `/api` to port 4000
+     (`frontend/vite.config.js`). This keeps the session cookie first-party,
+     which is what makes login work in browsers that block third-party cookies.
+     `VITE_API_URL` is still supported and overrides the default.
 
 3. Run the backend server (port **4000**):
 
@@ -102,10 +102,20 @@ A premium AI-driven recruitment platform built on the MERN stack (MongoDB, Expre
   - `GROQ_MODEL` is **optional** — it overrides the built-in default model used for all AI calls (resume analysis, job match, skill gap, interview questions). Default `openai/gpt-oss-120b`.
   - `GROQ_MODEL_FALLBACKS` is **optional** — a comma-separated ordered list tried when the primary model is gone (404/410), errors (5xx), or rate-limited past one short backoff. Default `qwen/qwen3.8-27b,allam-2-7b`. Note: the classic `llama-3.3-70b-versatile` / `llama-3.1-8b-instant` / `mixtral-8x7b-32768` IDs were **not served** by this account's catalog on 2026-10-26 (404/400), so the defaults are models verified live with `response_format: json_object`.
   - `FRONTEND_URL` may hold several comma-separated origins (CORS allow-list).
-- `frontend/.env`: `VITE_API_URL=http://localhost:4000/api/v1`.
+- `frontend/.env`: **optional**. The default is same-origin `/api/v1` (Vite proxy in development, Vercel rewrite in production). Set `VITE_API_URL` only if you deliberately want the browser to call the API on another origin — that setup needs `COOKIE_CROSS_SITE=true` on the server and a browser that allows third-party cookies.
 
 ### Production settings
 
+- **Route `/api` through the frontend origin.** `frontend/vercel.json` rewrites
+  `/api/:path*` to the Render service; replace the placeholder host with your
+  service URL. The session cookie is then first-party and is stored and sent by
+  every browser. Without this, the Vercel page and the Render API are different
+  sites, the cookie is third-party, and browsers that block third-party cookies
+  drop it — the user sees their name and Logout while every protected request
+  answers `401 User Not Authorized`.
+- With the rewrite in place, leave `COOKIE_CROSS_SITE` unset (or `false`) so the
+  cookie is `SameSite=Lax`. Set it to `true` only if you keep calling the API
+  cross-site.
 - Run the backend with `NODE_ENV=production` (combined access log format, no dev verbosity).
 - Set `FRONTEND_URL` to the exact deployed frontend origin(s) — CORS only answers listed origins with credentials.
 - Readiness/load-balancer probe: `GET /api/v1/health` → `200 {"status":"ok","db":"connected"}` while MongoDB is up, `503` otherwise.
@@ -119,6 +129,13 @@ bash scripts/regression.sh          # API + config regression gate (backend must
 node backend/scripts/smoke.mjs      # fast contract spot-checks
 bash backend/scripts/e2e_walk.sh    # full E2E API walkthrough as 4 real users (82 checks; hits the AI routes — live or mock per AI_MOCK_MODE)
 RESUME_PDF=/path/to/resume.pdf node backend/scripts/smoke.mjs   # also covers the resume/AI flow
+node scripts/browser-auth-test.mjs --frontend http://localhost:5173 --protected /candidate/dashboard
+                                    # real Chrome via DevTools protocol: login, session check,
+                                    # first protected page, logout (no extra dependency)
+node scripts/browser-auth-test.mjs --frontend http://localhost:5173 \
+  --email demo.recruiter@example.com --role Employer --protected /job/post
+node scripts/browser-auth-test.mjs --frontend http://localhost:5173 --mode expired   # one message + redirect
+node scripts/browser-auth-test.mjs --frontend http://localhost:5173 --mode offline   # retry offered
 cd frontend && npm run lint         # eslint
 ```
 

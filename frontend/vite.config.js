@@ -7,6 +7,15 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // Same-origin API in development, mirroring the Vercel rewrite in
+    // production. The session cookie is then first-party, which is what the
+    // browser needs in order to store and send it.
+    proxy: {
+      '/api': {
+        target: process.env.API_PROXY_TARGET || 'http://localhost:4000',
+        changeOrigin: false,
+      },
+    },
   },
   build: {
     // Keep the entry chunk small (Part C Phase 7): heavy vendor graphs go into

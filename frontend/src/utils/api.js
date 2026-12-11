@@ -1,21 +1,50 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
 
-// The API origin is configuration, never code. On Vercel set VITE_API_URL to
-// the deployed backend URL ending in /api/v1. In development it falls back to
-// the local backend, so `npm run dev` works with no .env file at all.
+// The API is called on the SAME ORIGIN by default: `/api/v1`.
+//
+// Why: the session is an httpOnly cookie. When the browser talks to a
+// different site (Vercel page -> Render API) that cookie is a third-party
+// cookie, and browsers with third-party cookie blocking drop it — the user
+// appears signed in (the login response carries the name) while every
+// protected request answers 401 "User Not Authorized".
+//
+// Routing /api through the frontend origin (Vercel rewrite in vercel.json,
+// Vite proxy in vite.config.js) makes the cookie first-party, so it is stored
+// and sent normally.
+//
+// VITE_API_URL still works and overrides this, for anyone who deliberately
+// calls the API cross-site (that setup needs COOKIE_CROSS_SITE=true on the
+// server and a browser that allows third-party cookies).
 const configuredBase = (import.meta.env.VITE_API_URL || '').trim();
-const baseURL = (
-  configuredBase || (import.meta.env.DEV ? 'http://localhost:4000/api/v1' : '')
-).replace(/\/+$/, '');
+const baseURL = (configuredBase || '/api/v1').replace(/\/+$/, '');
 
-if (!baseURL) {
-  // A build without VITE_API_URL produces an app that cannot reach the API.
-  // Fail loudly in the console instead of silently calling the current origin.
-  console.error(
-    '[api] VITE_API_URL is not set. Set it to your backend URL ending in /api/v1 (e.g. https://careerbridge-api.onrender.com/api/v1).'
-  );
-}
+// ---- Session expiry, reported once -----------------------------------------
+// Several requests can fail with 401 at the same moment (a dashboard fires
+// three calls). The user must see ONE message, not three, so the first 401
+// notifies the app and the rest are ignored for a short window.
+const sessionListeners = new Set();
+let sessionExpiryNotified = false;
+
+export const onSessionExpired = (listener) => {
+  sessionListeners.add(listener);
+  return () => sessionListeners.delete(listener);
+};
+
+const notifySessionExpired = () => {
+  if (sessionExpiryNotified) return;
+  sessionExpiryNotified = true;
+  for (const listener of sessionListeners) listener();
+  // Allow a later, genuinely new expiry to be reported again.
+  setTimeout(() => {
+    sessionExpiryNotified = false;
+  }, 8000);
+};
+
+// Endpoints where a 401 means "bad credentials" or "not signed in yet", not
+// "your session just expired".
+const isAuthEntryPoint = (url = '') =>
+  /\/user\/(login|register|getuser)$/.test(url);
 
 const api = axios.create({
   baseURL,
@@ -51,6 +80,16 @@ api.interceptors.response.use(
   async (error) => {
     let currentError = error;
     const config = error.config;
+
+    // A 401 on a protected call means the session is gone (expired, revoked, or
+    // the cookie was never stored). Report it once so the app can show a single
+    // recovery message instead of one error per request.
+    if (
+      error.response?.status === 401 &&
+      !isAuthEntryPoint(config?.url || '')
+    ) {
+      notifySessionExpired();
+    }
 
     if (config && isIdempotent(config) && isTransient(error)) {
       for (let attempt = config.__retryCount || 0; attempt < RETRY_DELAYS_MS.length; attempt += 1) {
