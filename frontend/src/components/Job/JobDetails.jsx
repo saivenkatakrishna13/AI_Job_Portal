@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from "react";
-import { Link, useParams, useNavigate } from "react-router-dom";
+import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import api from "../../utils/api";
 import { Context } from "../../main";
 import { Sparkles, CheckCircle, XCircle, AlertCircle, RefreshCw, Briefcase, MapPin, DollarSign, Lightbulb, Bookmark, BookmarkCheck, CalendarClock, Target, MessageSquare, ChevronRight, Copy, Check } from "lucide-react";
@@ -43,6 +43,19 @@ const JobDetails = () => {
   const navigateTo = useNavigate();
 
   const { isAuthorized, user } = useContext(Context);
+  const location = useLocation();
+
+  const scrollToInterviewPrep = () => {
+    document.getElementById("interview-prep")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  };
+
+  // Links from the application tracker use /job/:id#interview-prep.
+  useEffect(() => {
+    if (location.hash === "#interview-prep" && job._id) {
+      const timer = setTimeout(scrollToInterviewPrep, 400);
+      return () => clearTimeout(timer);
+    }
+  }, [location.hash, job._id]);
 
   useEffect(() => {
     api
@@ -344,6 +357,23 @@ const JobDetails = () => {
             className="w-full lg:w-80 flex-shrink-0 space-y-6"
           >
             {/* Sticky apply card (F7) */}
+            {!user?.resumeText && (
+              <div className="bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-2xl p-5">
+                <h3 className="flex items-center text-sm font-bold text-amber-900 dark:text-amber-300">
+                  <AlertCircle size={16} className="mr-2" /> A résumé unlocks the AI tools
+                </h3>
+                <p className="mt-2 text-sm text-amber-800 dark:text-amber-400">
+                  Match scores, skill gap and interview questions need the text of a PDF résumé.
+                </p>
+                <Link
+                  to="/candidate/dashboard"
+                  className="mt-3 inline-flex items-center justify-center px-4 py-2 rounded-lg text-sm font-bold text-white bg-amber-600 hover:bg-amber-700 transition-colors"
+                >
+                  Upload a résumé
+                </Link>
+              </div>
+            )}
+
             <div className="lg:sticky lg:top-24 bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
               <div className="p-6">
                 <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Salary</p>
@@ -378,6 +408,13 @@ const JobDetails = () => {
                   }`}
                 >
                   {isApplying ? "Applying..." : hasApplied ? "Already Applied" : "Apply Now"}
+                </button>
+                <button
+                  type="button"
+                  onClick={scrollToInterviewPrep}
+                  className="mt-3 w-full inline-flex justify-center items-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/20 border border-sky-200 dark:border-sky-800 hover:bg-sky-100 dark:hover:bg-sky-900/40 transition-colors"
+                >
+                  <MessageSquare size={15} /> Interview preparation
                 </button>
                 <p className="mt-3 text-center text-xs text-gray-400 dark:text-gray-500">
                   {job.jobPostedOn ? `Posted ${new Date(job.jobPostedOn).toLocaleDateString()}` : "Recently posted"}
@@ -482,6 +519,16 @@ const JobDetails = () => {
                           <p className="text-xs text-blue-800 dark:text-blue-400 mb-3">
                             You're missing some skills. Our AI suggests preparing to answer how you plan to learn <strong>{aiMatch.missingSkills[0]}</strong>.
                           </p>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              scrollToInterviewPrep();
+                              if (!questions?.length && !loadingQuestions) generateQuestions();
+                            }}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                          >
+                            <Sparkles size={13} /> Practice interview questions
+                          </button>
                         </div>
                       </div>
                     )}
@@ -576,8 +623,10 @@ const JobDetails = () => {
               </div>
             </div>
 
-            {/* Interview questions panel (Part C Phase 9): on-demand AI call */}
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
+            {/* Interview questions panel (Part C Phase 9): on-demand AI call.
+                #interview-prep is linked from the apply card and from the
+                application tracker, so the feature is easy to find. */}
+            <div id="interview-prep" className="scroll-mt-24 bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
               <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-sky-50 to-blue-50 dark:from-sky-900/20 dark:to-blue-900/20">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
                   <MessageSquare className="mr-2 text-sky-600 dark:text-sky-400" size={20} /> Interview Prep

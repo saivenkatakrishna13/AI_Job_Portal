@@ -1,5 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
+import { Context } from "../../main";
 import { motion } from "framer-motion";
 import { fadeIn, staggerContainer } from "../../utils/animations";
 import api from "../../utils/api";
@@ -57,6 +58,10 @@ const JobCard = ({ job }) => (
 );
 
 const FeaturedJobs = () => {
+  const { isAuthorized, user } = useContext(Context);
+  const isEmployer = isAuthorized && user?.role === "Employer";
+  const isCandidate = isAuthorized && user?.role === "Job Seeker";
+  const hasResume = Boolean(user?.resume?.url);
   const [jobs, setJobs] = useState([]);
   const [state, setState] = useState("loading"); // loading | ready | error
 
@@ -137,10 +142,10 @@ const FeaturedJobs = () => {
               description="Be the first — employers can post a job in minutes and start receiving AI-scored applicants."
               action={
                 <Link
-                  to="/register"
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors"
+                  to={isEmployer ? "/job/post" : "/login"}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
                 >
-                  Post the first job
+                  {isEmployer ? "Post the first job" : "Sign in to post the first job"}
                 </Link>
               }
             />
@@ -164,13 +169,35 @@ const FeaturedJobs = () => {
         )}
 
         {state === "ready" && jobs.length > 0 && (
-          <div className="mt-10 text-center">
+          <div className="mt-10 flex flex-wrap justify-center gap-3">
             <Link
               to="/job/getall"
               className="inline-flex items-center gap-2 px-6 py-3 rounded-xl border-2 border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
             >
               Browse all jobs <ArrowRight size={18} aria-hidden="true" />
             </Link>
+            {isEmployer ? (
+              <Link
+                to="/job/post"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              >
+                Post a job
+              </Link>
+            ) : isCandidate ? (
+              <Link
+                to={hasResume ? "/applications/me" : "/candidate/dashboard"}
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              >
+                {hasResume ? "My applications" : "Upload a résumé"}
+              </Link>
+            ) : (
+              <Link
+                to="/login"
+                className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+              >
+                Sign in to apply
+              </Link>
+            )}
           </div>
         )}
       </div>

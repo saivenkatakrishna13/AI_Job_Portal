@@ -66,7 +66,7 @@ const HowItWorks = () => {
               </div>
               <h3 className="mt-6 text-lg font-bold text-gray-900 dark:text-white">3. Smart Matching</h3>
               <p className="mt-2 text-base text-gray-500 dark:text-gray-400">
-                Our engine compares your profile against thousands of jobs to find the perfect fit.
+                Your profile is compared with every job on the board, and each role gets a match score.
               </p>
               {/* Connector line */}
               <div className="hidden md:block absolute top-10 left-[60%] w-full h-0.5 bg-gray-200 dark:bg-gray-800 -z-10"></div>
@@ -77,9 +77,9 @@ const HowItWorks = () => {
               <div className="flex items-center justify-center w-20 h-20 mx-auto bg-amber-50 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400 rounded-2xl shadow-sm group-hover:scale-110 transition-transform duration-300">
                 <FaPaperPlane size={32} />
               </div>
-              <h3 className="mt-6 text-lg font-bold text-gray-900 dark:text-white">4. 1-Click Apply</h3>
+              <h3 className="mt-6 text-lg font-bold text-gray-900 dark:text-white">4. Apply</h3>
               <p className="mt-2 text-base text-gray-500 dark:text-gray-400">
-                Apply instantly to high-match jobs. Employers see your AI score automatically.
+                With a résumé on file, Apply Now sends one application with your profile. Employers see your AI match score.
               </p>
             </motion.div>
 

@@ -7,27 +7,43 @@ const jobSchema = new mongoose.Schema({
     minLength: [3, "Title must contain at least 3 Characters!"],
     maxLength: [30, "Title cannot exceed 30 Characters!"],
   },
+  // Drafts may be incomplete; a published job must have every field.
+  status: {
+    type: String,
+    enum: ["Draft", "Published", "Closed"],
+    default: "Published",
+  },
   description: {
     type: String,
-    required: [true, "Please provide decription."],
+    required: function () {
+      return this.status !== "Draft";
+    },
     minLength: [30, "Description must contain at least 30 Characters!"],
     maxLength: [500, "Description cannot exceed 500 Characters!"],
   },
   category: {
     type: String,
-    required: [true, "Please provide a category."],
+    required: function () {
+      return this.status !== "Draft";
+    },
   },
   country: {
     type: String,
-    required: [true, "Please provide a country name."],
+    required: function () {
+      return this.status !== "Draft";
+    },
   },
   city: {
     type: String,
-    required: [true, "Please provide a city name."],
+    required: function () {
+      return this.status !== "Draft";
+    },
   },
   location: {
     type: String,
-    required: [true, "Please provide location."],
+    required: function () {
+      return this.status !== "Draft";
+    },
     minLength: [20, "Location must contian at least 20 characters!"],
   },
   fixedSalary: {
@@ -83,6 +99,7 @@ const jobSchema = new mongoose.Schema({
 // (getall filters on expired + sorts by jobPostedOn) and ownership lookups.
 jobSchema.index({ title: "text", description: "text", requiredSkills: "text" });
 jobSchema.index({ expired: 1, jobPostedOn: -1 });
+jobSchema.index({ status: 1, jobPostedOn: -1 });
 jobSchema.index({ postedBy: 1 });
 
 export const Job = mongoose.model("Job", jobSchema);

@@ -4,24 +4,28 @@ import toast from "react-hot-toast";
 import { FaCheck } from "react-icons/fa6";
 import { RxCross2 } from "react-icons/rx";
 import { Context } from "../../main";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, Link } from "react-router-dom";
 
 const MyJobs = () => {
   const [myJobs, setMyJobs] = useState([]);
   const [editingMode, setEditingMode] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [updatingId, setUpdatingId] = useState(null);
   const { isAuthorized, user } = useContext(Context);
 
   const navigateTo = useNavigate();
 
   const fetchJobs = async () => {
+    setLoading(true);
+    setLoadError("");
     try {
       const { data } = await api.get("/job/getmyjobs");
       setMyJobs(data.myJobs || []);
     } catch (error) {
-      toast.error(error.response?.data?.message || "Failed to fetch jobs");
-      setMyJobs([]);
+      // Keep the previous list out of the way and show a real error state,
+      // so a failed request never looks like "you have no jobs".
+      setLoadError(error.response?.data?.message || "Failed to fetch jobs");
     } finally {
       setLoading(false);
     }
@@ -104,6 +108,17 @@ const MyJobs = () => {
           <div className="flex justify-center items-center h-64">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 dark:border-blue-400"></div>
           </div>
+        ) : loadError ? (
+          <div role="alert" className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-red-200 dark:border-red-800">
+            <h3 className="text-lg font-semibold text-red-700 dark:text-red-400">Could not load your jobs</h3>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{loadError}</p>
+            <button
+              onClick={fetchJobs}
+              className="mt-6 inline-flex items-center px-5 py-2.5 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+            >
+              Try again
+            </button>
+          </div>
         ) : myJobs.length > 0 ? (
           <div className="space-y-8">
             {myJobs.map((element) => (
@@ -136,6 +151,9 @@ const MyJobs = () => {
                         <button onClick={() => handleEnableEdit(element._id)} className="px-4 py-2 bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-400 rounded-lg font-medium hover:bg-blue-200 dark:hover:bg-blue-900/60 transition-colors">
                           Edit
                         </button>
+                        <Link to={`/job/${element._id}`} className="px-4 py-2 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 rounded-lg font-medium hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors">
+                          Public page
+                        </Link>
                         <button onClick={() => navigateTo(`/applications/me?jobId=${element._id}`)} className="px-4 py-2 bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-400 rounded-lg font-medium hover:bg-indigo-200 dark:hover:bg-indigo-900/60 transition-colors">
                           View Applicants
                         </button>
@@ -312,8 +330,11 @@ const MyJobs = () => {
             <svg className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 13h6m-3-3v6m-9 1V7a2 2 0 012-2h6l2 2h6a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z" />
             </svg>
-            <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">No jobs posted</h3>
+            <h3 className="mt-2 text-sm font-medium text-gray-900 dark:text-white">No jobs posted yet</h3>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">Get started by creating a new job posting.</p>
+            <Link to="/job/post" className="mt-6 inline-flex items-center px-5 py-2.5 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors">
+              Post a job
+            </Link>
           </div>
         )}
       </div>

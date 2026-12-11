@@ -19,8 +19,13 @@ const dbConnection = () => {
   const connect = async () => {
     attempt += 1;
     try {
+      // Do not hard-code the database name. It comes from the URI (for
+      // example .../Job_Portal), so pointing MONGO_URI at a separate test
+      // database really uses that database and leaves the default one alone.
       await mongoose.connect(process.env.MONGO_URI, {
-        dbName: "Job_Portal",
+        // MONGO_DB_NAME points the server at another database on the same
+        // MongoDB (for example a test database) without editing .env.
+        ...(process.env.MONGO_DB_NAME ? { dbName: process.env.MONGO_DB_NAME } : {}),
         serverSelectionTimeoutMS: 10000,
       });
       console.log("MongoDB Connected Sucessfully !");

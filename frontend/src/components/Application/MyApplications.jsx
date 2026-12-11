@@ -2,7 +2,7 @@ import React, { useContext, useEffect, useState } from "react";
 import { Context } from "../../main";
 import api from "../../utils/api";
 import toast from "react-hot-toast";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams, Link } from "react-router-dom";
 import ResumeModal from "./ResumeModal";
 import { FaTrash, FaFilePdf, FaEye, FaChevronRight, FaRobot } from "react-icons/fa";
 import { Sparkles, Info } from "lucide-react";
@@ -13,6 +13,9 @@ const MyApplications = () => {
   const { user, authLoading } = useContext(Context);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  // Bumping this re-runs the fetch; used by the "Try again" button.
+  const [reloadKey, setReloadKey] = useState(0);
   const [modalOpen, setModalOpen] = useState(false);
   const [resumeImageUrl, setResumeImageUrl] = useState("");
   const { isAuthorized } = useContext(Context);
@@ -26,6 +29,7 @@ const MyApplications = () => {
     if (authLoading || !user?.role) return;
     const fetchApplications = async () => {
       setLoading(true);
+      setLoadError("");
       try {
         if (user && user.role === "Employer") {
           const res = await api.get("/application/employer/getall");
@@ -39,14 +43,13 @@ const MyApplications = () => {
           setApplications(res.data.applications || []);
         }
       } catch (error) {
-        toast.error(error.response?.data?.message || "Failed to load applications");
-        setApplications([]);
+        setLoadError(error.response?.data?.message || "Failed to load applications");
       } finally {
         setLoading(false);
       }
     };
     fetchApplications();
-  }, [isAuthorized, user, authLoading, targetJobId]);
+  }, [isAuthorized, user, authLoading, targetJobId, reloadKey]);
 
   const deleteApplication = async (id) => {
     try {
@@ -99,6 +102,17 @@ const MyApplications = () => {
         {loading ? (
           <div className="flex justify-center items-center h-64">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 dark:border-blue-400"></div>
+          </div>
+        ) : loadError ? (
+          <div role="alert" className="text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-red-200 dark:border-red-800">
+            <h3 className="text-lg font-semibold text-red-700 dark:text-red-400">Could not load applications</h3>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{loadError}</p>
+            <button
+              onClick={() => setReloadKey((key) => key + 1)}
+              className="mt-6 inline-flex items-center px-5 py-2.5 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+            >
+              Try again
+            </button>
           </div>
         ) : applications.length <= 0 ? (
           <div className="text-center py-20 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700">
@@ -194,8 +208,18 @@ const JobSeekerCard = ({ element, deleteApplication, openModal }) => {
       className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden flex flex-col hover:shadow-xl transition-shadow duration-300"
     >
       <div className="p-6">
-        <div className="flex justify-between items-start mb-2">
+        <div className="flex justify-between items-start gap-3 mb-2">
           <h3 className="text-xl font-bold text-gray-900 dark:text-white">{element.jobId?.title || element.name}</h3>
+          <span className={`shrink-0 px-2.5 py-0.5 rounded-full text-xs font-semibold ${
+            element.status === "Selected" ? "bg-green-100 dark:bg-green-900/30 text-green-800 dark:text-green-300"
+            : element.status === "Rejected" ? "bg-red-100 dark:bg-red-900/30 text-red-800 dark:text-red-300"
+            : element.status === "Interview" ? "bg-indigo-100 dark:bg-indigo-900/30 text-indigo-800 dark:text-indigo-300"
+            : element.status === "Shortlisted" ? "bg-purple-100 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300"
+            : element.status === "Under Review" ? "bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300"
+            : "bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300"
+          }`}>
+            {element.status || "Applied"}
+          </span>
         </div>
         
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">Applied on {new Date(element.createdAt || parseInt(String(element._id).slice(0, 8), 16) * 1000).toLocaleDateString()}</p>
@@ -250,12 +274,22 @@ const JobSeekerCard = ({ element, deleteApplication, openModal }) => {
           <p><span className="font-semibold text-gray-900 dark:text-gray-200">Phone:</span> {element.phone}</p>
         </div>
         
-        <button 
-          onClick={() => deleteApplication(element._id)}
-          className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-red-700 dark:text-red-400 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
-        >
-          <FaTrash className="mr-2" /> Withdraw Application
-        </button>
+        <div className="flex flex-wrap gap-3">
+          {element.jobId?._id && (
+            <Link
+              to={`/job/${element.jobId._id}#interview-prep`}
+              className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-sky-700 dark:text-sky-300 bg-sky-100 dark:bg-sky-900/30 hover:bg-sky-200 dark:hover:bg-sky-900/50 transition-colors"
+            >
+              <FaRobot className="mr-2" /> Interview prep
+            </Link>
+          )}
+          <button 
+            onClick={() => deleteApplication(element._id)}
+            className="inline-flex items-center px-4 py-2 border border-transparent text-sm font-medium rounded-lg text-red-700 dark:text-red-400 bg-red-100 dark:bg-red-900/30 hover:bg-red-200 dark:hover:bg-red-900/50 transition-colors"
+          >
+            <FaTrash className="mr-2" /> Withdraw Application
+          </button>
+        </div>
       </div>
     </motion.div>
   );

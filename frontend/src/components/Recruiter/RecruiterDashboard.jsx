@@ -16,9 +16,13 @@ const RecruiterDashboard = () => {
   const [jobs, setJobs] = useState([]);
   const [applications, setApplications] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     const fetchData = async () => {
+      setLoading(true);
+      setLoadError("");
       try {
         const [jobsRes, appsRes] = await Promise.all([
           api.get("/job/getmyjobs"),
@@ -28,13 +32,15 @@ const RecruiterDashboard = () => {
         setJobs(jobsRes.data.myJobs || []);
         setApplications(appsRes.data.applications || []);
       } catch (error) {
-        toast.error("Failed to load dashboard data");
+        // Numbers are only shown after a successful response. Until then the
+        // page shows an error and a retry, never a made-up zero.
+        setLoadError(error.response?.data?.message || "Failed to load dashboard data");
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, []);
+  }, [reloadKey]);
 
   // Compute analytics from fetched data
   const totalJobs = jobs.length;
@@ -95,11 +101,32 @@ const RecruiterDashboard = () => {
 
   const scoredCount = applications.filter(a => a.aiMatchScore != null).length;
 
+  // The date the 7-day window starts, shown next to the chart.
+  const windowStart = new Date();
+  windowStart.setDate(windowStart.getDate() - 6);
+
   if (loading) {
     return (
       <div className="min-h-screen bg-gray-50 dark:bg-gray-900 flex justify-center items-center transition-colors duration-300">
         <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 dark:border-blue-400"></div>
       </div>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <section className="min-h-screen bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8 mt-16 transition-colors duration-300">
+        <div role="alert" className="max-w-xl mx-auto text-center py-16 bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-red-200 dark:border-red-800">
+          <h1 className="text-xl font-bold text-red-700 dark:text-red-400">Could not load the dashboard</h1>
+          <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{loadError}</p>
+          <button
+            onClick={() => setReloadKey((key) => key + 1)}
+            className="mt-6 inline-flex items-center px-5 py-2.5 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+          >
+            Try again
+          </button>
+        </div>
+      </section>
     );
   }
 
@@ -129,15 +156,15 @@ const RecruiterDashboard = () => {
           variants={staggerContainer(0.1)}
           initial="hidden"
           animate="show"
-          className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-5 mb-8"
+          className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 mb-8"
         >
           <motion.div variants={fadeIn("up")} className="bg-white dark:bg-gray-800 overflow-hidden shadow-sm rounded-2xl border border-gray-100 dark:border-gray-700 flex items-center p-6 hover:shadow-md transition-all duration-300">
             <div className="p-3 rounded-xl bg-slate-100 dark:bg-slate-900/40 text-slate-600 dark:text-slate-400 mr-5">
               <Briefcase size={28} />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Total Jobs Posted</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{totalJobs}</p>
+              <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Jobs posted</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{totalJobs}</p>
             </div>
           </motion.div>
 
@@ -146,8 +173,8 @@ const RecruiterDashboard = () => {
               <Briefcase size={28} />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Active Jobs</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{activeJobs}</p>
+              <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Active jobs</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{activeJobs}</p>
             </div>
           </motion.div>
           
@@ -156,8 +183,8 @@ const RecruiterDashboard = () => {
               <Users size={28} />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Total Applications</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{totalApps}</p>
+              <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Applications</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{totalApps}</p>
             </div>
           </motion.div>
 
@@ -166,8 +193,8 @@ const RecruiterDashboard = () => {
               <Clock size={28} />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Shortlisted / Interviews</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">
+              <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Shortlisted + interview</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">
                 {(statusCounts["Shortlisted"] || 0) + (statusCounts["Interview"] || 0)}
               </p>
             </div>
@@ -178,8 +205,8 @@ const RecruiterDashboard = () => {
               <CheckSquare size={28} />
             </div>
             <div>
-              <p className="text-sm font-medium text-gray-500 dark:text-gray-400 truncate">Selected Hires</p>
-              <p className="text-3xl font-bold text-gray-900 dark:text-white">{statusCounts["Selected"] || 0}</p>
+              <p className="text-sm font-medium leading-tight text-gray-500 dark:text-gray-400">Hired</p>
+              <p className="text-3xl font-bold tabular-nums text-gray-900 dark:text-white">{statusCounts["Selected"] || 0}</p>
             </div>
           </motion.div>
         </motion.div>
@@ -193,7 +220,16 @@ const RecruiterDashboard = () => {
         >
           {/* Line Chart */}
           <motion.div variants={fadeIn("right")} className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 transition-colors duration-300">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Applications Over Time</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Applications Over Time</h3>
+            <p className="mt-1 mb-6 text-xs text-gray-500 dark:text-gray-400">
+              Last 7 days: {windowStart.toLocaleDateString()} – {new Date().toLocaleDateString()}
+            </p>
+            {applications.length === 0 ? (
+              <div className="h-72 w-full flex flex-col items-center justify-center text-center rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-200">No applications in this period</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">The chart fills in when candidates apply.</p>
+              </div>
+            ) : (
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={applicationsOverTime} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
@@ -207,11 +243,21 @@ const RecruiterDashboard = () => {
                 </LineChart>
               </ResponsiveContainer>
             </div>
+            )}
           </motion.div>
 
           {/* Bar Chart */}
           <motion.div variants={fadeIn("left")} className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-100 dark:border-gray-700 p-6 transition-colors duration-300">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-white mb-6">Match Score Distribution</h3>
+            <h3 className="text-lg font-bold text-gray-900 dark:text-white">Match Score Distribution</h3>
+            <p className="mt-1 mb-6 text-xs text-gray-500 dark:text-gray-400">
+              {scoredCount} of {totalApps} {totalApps === 1 ? "application has" : "applications have"} an AI match score.
+            </p>
+            {scoredCount === 0 ? (
+              <div className="h-72 w-full flex flex-col items-center justify-center text-center rounded-lg border border-dashed border-gray-200 dark:border-gray-700">
+                <p className="text-sm font-medium text-gray-700 dark:text-gray-200">No scored applications yet</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">Scores appear after a candidate applies with an analysed résumé.</p>
+              </div>
+            ) : (
             <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={scoreDistribution} margin={{ top: 5, right: 20, bottom: 5, left: 0 }}>
@@ -226,6 +272,7 @@ const RecruiterDashboard = () => {
                 </BarChart>
               </ResponsiveContainer>
             </div>
+            )}
           </motion.div>
         </motion.div>
 

@@ -49,6 +49,29 @@ const ScrollToTop = () => {
   return null;
 };
 
+// One product name in the browser tab, per page.
+const PAGE_TITLES = {
+  "/": "CareerBridge — Find jobs and hire with AI",
+  "/job/getall": "Jobs · CareerBridge",
+  "/login": "Sign in · CareerBridge",
+  "/register": "Create an account · CareerBridge",
+  "/candidate/dashboard": "Candidate dashboard · CareerBridge",
+  "/recruiter/dashboard": "Recruiter dashboard · CareerBridge",
+  "/job/post": "Post a job · CareerBridge",
+  "/job/me": "My jobs · CareerBridge",
+  "/applications/me": "Applications · CareerBridge",
+  "/profile": "Your profile · CareerBridge",
+};
+
+const RouteTitle = () => {
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const known = PAGE_TITLES[pathname];
+    document.title = known || (pathname.startsWith("/job/") ? "Job details · CareerBridge" : "CareerBridge");
+  }, [pathname]);
+  return null;
+};
+
 // Reacts to a 401 on any protected request: one message, one redirect, no
 // matter how many requests failed at the same moment.
 const SessionWatcher = () => {
@@ -97,6 +120,7 @@ const App = () => {
     <>
       <BrowserRouter>
         <ScrollToTop />
+        <RouteTitle />
         <SessionWatcher />
         <Navbar />
         {/* One-time personalized greeting banner, shown after login only */}
@@ -119,7 +143,13 @@ const App = () => {
           </Routes>
         </Suspense>
         <Footer />
-        <Toaster />
+        {/* Bottom-right on purpose: a top-centred toast covered the sticky
+            navigation on phones. */}
+        <Toaster
+          position="bottom-right"
+          containerStyle={{ bottom: 24, right: 24 }}
+          toastOptions={{ duration: 4000, style: { maxWidth: "26rem" } }}
+        />
       </BrowserRouter>
     </>
   );

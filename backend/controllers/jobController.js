@@ -11,7 +11,9 @@ const escapeRegex = (value) =>
 export const getAllJobs = catchAsyncErrors(async (req, res, next) => {
   const { search, category, location, jobType, experienceLevel, salaryMin, salaryMax, skills, page = 1, limit = 10 } = req.query;
   
-  let query = { expired: false };
+  // Drafts are private and closed jobs are hidden. Documents created before
+  // the status field existed have no status and stay visible.
+  let query = { expired: false, status: { $ne: "Draft" } };
 
   // Past-deadline jobs behave as expired (Part A #11). `{deadline: null}`
   // also matches documents without a deadline, so they stay open. Lives in
@@ -92,25 +94,35 @@ export const postJob = catchAsyncErrors(async (req, res, next) => {
     jobType,
     experienceLevel,
     deadline,
+    status,
   } = req.body;
 
-  if (!title || !description || !category || !country || !city || !location) {
-    return next(new ErrorHandler("Please provide full job details.", 400));
+  const isDraft = status === "Draft";
+
+  if (!title) {
+    return next(new ErrorHandler("Please provide a job title.", 400));
   }
 
-  if ((!salaryFrom || !salaryTo) && !fixedSalary) {
-    return next(
-      new ErrorHandler(
-        "Please either provide fixed salary or ranged salary.",
-        400
-      )
-    );
-  }
+  // A draft may be incomplete. A published job must be complete.
+  if (!isDraft) {
+    if (!description || !category || !country || !city || !location) {
+      return next(new ErrorHandler("Please provide full job details.", 400));
+    }
 
-  if (salaryFrom && salaryTo && fixedSalary) {
-    return next(
-      new ErrorHandler("Cannot Enter Fixed and Ranged Salary together.", 400)
-    );
+    if ((!salaryFrom || !salaryTo) && !fixedSalary) {
+      return next(
+        new ErrorHandler(
+          "Please either provide fixed salary or ranged salary.",
+          400
+        )
+      );
+    }
+
+    if (salaryFrom && salaryTo && fixedSalary) {
+      return next(
+        new ErrorHandler("Cannot Enter Fixed and Ranged Salary together.", 400)
+      );
+    }
   }
   const postedBy = req.user._id;
   const job = await Job.create({
@@ -127,11 +139,13 @@ export const postJob = catchAsyncErrors(async (req, res, next) => {
     jobType,
     experienceLevel,
     deadline,
+    status: isDraft ? "Draft" : "Published",
+    expired: false,
     postedBy,
   });
   res.status(200).json({
     success: true,
-    message: "Job Posted Successfully!",
+    message: isDraft ? "Draft saved." : "Job Posted Successfully!",
     job,
   });
 });
@@ -143,10 +157,14 @@ export const getMyJobs = catchAsyncErrors(async (req, res, next) => {
       new ErrorHandler("Job Seeker not allowed to access this resource.", 400)
     );
   }
-  const myJobs = await Job.find({ postedBy: req.user._id });
+  const myJobs = await Job.find({ postedBy: req.user._id }).sort({ createdAt: -1 });
   res.status(200).json({
     success: true,
-    myJobs,
+    // Older documents have no status: derive it from the expired flag.
+    myJobs: myJobs.map((job) => ({
+      ...job.toObject(),
+      status: job.status || (job.expired ? "Closed" : "Published"),
+    })),
   });
 });
 
@@ -183,11 +201,20 @@ export const updateJob = catchAsyncErrors(async (req, res, next) => {
     "requiredSkills",
     "jobType",
     "experienceLevel",
+    "status",
   ];
   const updates = {};
   for (const key of allowedUpdates) {
     if (req.body[key] !== undefined) updates[key] = req.body[key];
   }
+
+  // Keep status and the legacy expired flag in step, so old queries and new
+  // status labels never disagree.
+  if (updates.status === "Closed") updates.expired = true;
+  if (updates.status === "Published") updates.expired = false;
+  if (updates.expired === true && updates.status === undefined) updates.status = "Closed";
+  if (updates.expired === false && updates.status === undefined) updates.status = "Published";
+
   job = await Job.findByIdAndUpdate(id, updates, {
     new: true,
     runValidators: true,
@@ -230,9 +257,17 @@ export const getSingleJob = catchAsyncErrors(async (req, res, next) => {
     if (!job) {
       return next(new ErrorHandler("Job not found.", 404));
     }
+    // A draft is private: only its owner can open it.
+    const isOwner = req.user && job.postedBy.toString() === req.user._id.toString();
+    if (job.status === "Draft" && !isOwner) {
+      return next(new ErrorHandler("Job not found.", 404));
+    }
     res.status(200).json({
       success: true,
-      job,
+      job: {
+        ...job.toObject(),
+        status: job.status || (job.expired ? "Closed" : "Published"),
+      },
     });
   } catch (error) {
     return next(new ErrorHandler(`Invalid ID / CastError`, 404));
@@ -283,7 +318,9 @@ export const getSavedJobs = catchAsyncErrors(async (req, res, next) => {
   const rows = await SavedJob.find({ user: req.user._id }).sort({ createdAt: -1 });
   const ids = rows.map((row) => row.job);
   // Jobs deleted since being saved simply drop out of the list.
-  const jobs = ids.length ? await Job.find({ _id: { $in: ids } }) : [];
+  const jobs = ids.length
+    ? await Job.find({ _id: { $in: ids }, status: { $ne: "Draft" } })
+    : [];
   res.status(200).json({
     success: true,
     jobs,

@@ -1,8 +1,9 @@
-import React, { useContext, useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import { fadeIn, staggerContainer } from "../../utils/animations";
 import { Context } from "../../main";
+import api from "../../utils/api";
 import { Search, MapPin, Briefcase, Sparkles, ArrowRight } from "lucide-react";
 
 const JOB_TYPES = ["", "Remote", "Internship", "Full-time"];
@@ -14,6 +15,22 @@ const HeroSection = () => {
   const [keyword, setKeyword] = useState("");
   const [location, setLocation] = useState("");
   const [jobType, setJobType] = useState("");
+  // Verified count from the public job board. Nothing is shown until the
+  // request succeeds, so the page never guesses a number.
+  const [openJobs, setOpenJobs] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .get("/job/getall?limit=1")
+      .then((res) => {
+        if (!cancelled) setOpenJobs(res.data.totalJobs ?? 0);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const goToJobs = (params) => {
     const query = new URLSearchParams(
@@ -27,8 +44,9 @@ const HeroSection = () => {
     goToJobs({ search: keyword.trim(), location: location.trim(), jobType });
   };
 
-  const dashboardLink =
-    user && user.role === "Employer" ? "/recruiter/dashboard" : "/candidate/dashboard";
+  const isEmployer = isAuthorized && user?.role === "Employer";
+  const isCandidate = isAuthorized && user?.role === "Job Seeker";
+  const hasResume = Boolean(user?.resume?.url);
 
   return (
     <section
@@ -146,37 +164,67 @@ const HeroSection = () => {
               ))}
             </motion.div>
 
-            {/* CTAs */}
+            {/* CTAs — the next useful action depends on who is signed in. */}
             <motion.div variants={fadeIn("up", 0.25)} className="mt-8 flex flex-col sm:flex-row justify-center lg:justify-start gap-4">
-              <button
-                type="button"
-                onClick={() => goToJobs({})}
-                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:opacity-90 transition-opacity shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
-              >
-                Find Jobs <ArrowRight size={18} aria-hidden="true" />
-              </button>
-              {isAuthorized ? (
-                <Link
-                  to={dashboardLink}
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                >
-                  My Dashboard
-                </Link>
+              {isEmployer ? (
+                <>
+                  <Link
+                    to="/job/post"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  >
+                    Post a job <ArrowRight size={18} aria-hidden="true" />
+                  </Link>
+                  <Link
+                    to="/job/me"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
+                    Manage my jobs
+                  </Link>
+                </>
+              ) : isCandidate ? (
+                <>
+                  <Link
+                    to="/job/getall"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gray-900 dark:bg-white text-white dark:text-gray-900 font-semibold hover:opacity-90 transition-opacity shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  >
+                    Browse jobs <ArrowRight size={18} aria-hidden="true" />
+                  </Link>
+                  <Link
+                    to={hasResume ? "/applications/me" : "/candidate/dashboard"}
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
+                    {hasResume ? "My applications" : "Upload a résumé"}
+                  </Link>
+                </>
               ) : (
-                <Link
-                  to="/register"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-blue-600 text-blue-600 dark:border-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
-                >
-                  Post a Job
-                </Link>
+                <>
+                  <Link
+                    to="/job/getall"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-blue-600 text-white font-semibold hover:bg-blue-700 transition-colors shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                  >
+                    Browse jobs <ArrowRight size={18} aria-hidden="true" />
+                  </Link>
+                  <Link
+                    to="/login"
+                    className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl border-2 border-blue-600 text-blue-600 dark:border-blue-400 font-semibold hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
+                    Sign in
+                  </Link>
+                </>
               )}
             </motion.div>
 
-            {/* Trust line */}
+            {/* Live count from the job board — no invented numbers. */}
             <motion.p variants={fadeIn("up", 0.3)} className="mt-6 text-sm text-gray-500 dark:text-gray-400">
-              Join <span className="font-semibold text-gray-700 dark:text-gray-200">12,400+</span> job
-              seekers and <span className="font-semibold text-gray-700 dark:text-gray-200">850+</span>{" "}
-              companies already hiring on CareerBridge.
+              {openJobs === null
+                ? "Open roles from employers on CareerBridge."
+                : `${openJobs} open role${openJobs === 1 ? "" : "s"} on CareerBridge right now.`}{" "}
+              <Link
+                to="/job/getall"
+                className="font-semibold text-blue-600 dark:text-blue-400 hover:underline focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 rounded"
+              >
+                Browse jobs
+              </Link>
             </motion.p>
           </div>
 
@@ -188,12 +236,16 @@ const HeroSection = () => {
           >
             <div className="relative bg-gradient-to-br from-blue-600 via-indigo-600 to-purple-600 rounded-3xl p-8 shadow-2xl">
               <div className="bg-white/95 dark:bg-gray-900/95 rounded-2xl p-5 shadow-lg">
-                <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400">AI Match</span>
+                <div className="flex items-center justify-between mb-3 gap-2">
+                  <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-amber-800 dark:bg-amber-900/40 dark:text-amber-300">
+                    Example match
+                  </span>
                   <span className="text-2xl font-extrabold text-gray-900 dark:text-white">94%</span>
                 </div>
                 <p className="font-semibold text-gray-900 dark:text-white">Senior React Developer</p>
-                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">Match based on 12 shared skills</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
+                  Illustrative example, not a real result
+                </p>
                 <div className="mt-3 h-2 rounded-full bg-gray-200 dark:bg-gray-700">
                   <div className="h-2 rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 w-[94%]" />
                 </div>

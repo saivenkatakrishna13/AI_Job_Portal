@@ -1,74 +1,85 @@
-import React, { useEffect, useRef, useState } from "react";
-import { motion, useInView, useReducedMotion } from "framer-motion";
+import React, { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import { fadeIn } from "../../utils/animations";
+import api from "../../utils/api";
 
-const STATS = [
-  { value: 12400, suffix: "+", label: "Job seekers" },
-  { value: 850, suffix: "+", label: "Companies" },
-  { value: 5200, suffix: "+", label: "Jobs listed" },
-  { value: 1800, suffix: "+", label: "Hires made" },
-];
-
-const DURATION_MS = 1400;
-
-const formatValue = (n) => Math.round(n).toLocaleString("en-US");
-
-const CountUp = ({ target, suffix }) => {
-  const reducedMotion = useReducedMotion();
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true, amount: 0.4 });
-  const [value, setValue] = useState(reducedMotion ? target : 0);
+// Every number here is read from the public job board on load. There are no
+// user, company or hire counts, because the app cannot verify them.
+const StatsStrip = () => {
+  const [stats, setStats] = useState(null);
+  const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    if (!inView) return undefined;
-    if (reducedMotion) {
-      setValue(target);
-      return undefined;
-    }
-    let frame;
-    const start = performance.now();
-    const tick = (now) => {
-      const progress = Math.min((now - start) / DURATION_MS, 1);
-      // ease-out cubic
-      const eased = 1 - Math.pow(1 - progress, 3);
-      setValue(target * eased);
-      if (progress < 1) frame = requestAnimationFrame(tick);
+    let cancelled = false;
+    api
+      .get("/job/getall?limit=1000")
+      .then((res) => {
+        if (cancelled) return;
+        const jobs = res.data.jobs || [];
+        const categories = new Set(jobs.map((job) => job.category).filter(Boolean));
+        setStats({ openJobs: jobs.length, categories: categories.size });
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
-  }, [inView, target, reducedMotion]);
+  }, []);
 
-  return (
-    <span ref={ref}>
-      {formatValue(value)}
-      {suffix}
-    </span>
-  );
-};
+  // No verified data means no strip: an empty or failed request must not turn
+  // into an invented number.
+  if (failed || (stats && stats.openJobs === 0)) return null;
 
-const StatsStrip = () => {
+  const items = stats
+    ? [
+        { value: stats.openJobs, label: "Open jobs", note: "live on the job board" },
+        { value: stats.categories, label: "Categories hiring", note: "with at least one open job" },
+      ]
+    : [];
+
   return (
     <section
       aria-label="CareerBridge by the numbers"
-      className="bg-gray-900 dark:bg-black transition-colors duration-300"
+      className="bg-slate-950 border-y border-slate-800"
     >
       <motion.div
         variants={fadeIn("up")}
         initial="hidden"
         whileInView="show"
         viewport={{ once: true, amount: 0.3 }}
-        className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-14 grid grid-cols-2 lg:grid-cols-4 gap-8"
+        className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-10"
       >
-        {STATS.map((stat) => (
-          <div key={stat.label} className="text-center">
-            <p className="text-3xl sm:text-4xl font-extrabold text-white tabular-nums">
-              <CountUp target={stat.value} suffix={stat.suffix} />
-            </p>
-            <p className="mt-2 text-sm font-medium uppercase tracking-wider text-gray-400">
-              {stat.label}
-            </p>
-          </div>
-        ))}
+        <p className="text-center text-xs font-semibold uppercase tracking-wider text-gray-400">
+          Live counts from the public job board
+        </p>
+        <div className="mt-6 grid grid-cols-2 gap-8">
+          {items.length === 0
+            ? Array.from({ length: 2 }).map((_, index) => (
+                <div key={index} className="text-center" aria-hidden="true">
+                  <div className="mx-auto h-9 w-20 rounded bg-slate-800" />
+                  <div className="mx-auto mt-2 h-4 w-28 rounded bg-slate-800" />
+                </div>
+              ))
+            : items.map((stat) => (
+                <div key={stat.label} className="text-center">
+                  <p className="text-3xl sm:text-4xl font-extrabold text-white tabular-nums">
+                    {stat.value.toLocaleString("en-US")}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-blue-300">{stat.label}</p>
+                  <p className="text-xs text-gray-400">{stat.note}</p>
+                </div>
+              ))}
+        </div>
+        <p className="mt-6 text-center text-xs text-gray-400">
+          <Link
+            to="/job/getall"
+            className="underline hover:text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 rounded"
+          >
+            See the current openings
+          </Link>
+        </p>
       </motion.div>
     </section>
   );

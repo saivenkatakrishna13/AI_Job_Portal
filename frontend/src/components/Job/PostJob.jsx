@@ -1,7 +1,7 @@
-import React, { useContext, useState } from "react";
+import React, { useRef, useState } from "react";
 import api from "../../utils/api";
 import toast from "react-hot-toast";
-import { useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { Context } from "../../main";
 import Select from "react-select";
 
@@ -26,15 +26,47 @@ const PostJob = () => {
   const [experienceLevel, setExperienceLevel] = useState("Entry");
   const [deadline, setDeadline] = useState(""); // optional application deadline
   const [submitting, setSubmitting] = useState(false);
+  // Field-level errors, shown next to the field they belong to.
+  const [errors, setErrors] = useState({});
+  // The job that the server confirmed. Shows the success panel with a link.
+  const [created, setCreated] = useState(null);
+  // A ref, not only state: two clicks in the same tick both read the old
+  // state value, so the state guard alone can let a duplicate request through.
+  const submitLock = useRef(false);
 
-  const { isAuthorized, user } = useContext(Context);
-  const navigateTo = useNavigate();
+  const validate = () => {
+    const next = {};
+    if (!title.trim()) next.title = "Please enter a job title.";
+    else if (title.trim().length < 3) next.title = "Title must have at least 3 characters.";
+    else if (title.trim().length > 30) next.title = "Title cannot exceed 30 characters.";
+    if (!category) next.category = "Please select a category.";
+    if (!country) next.country = "Please select a country.";
+    if (!city.trim()) next.city = "Please enter a city.";
+    if (!location.trim()) next.location = "Please enter the location details.";
+    else if (location.trim().length < 20) next.location = "Location must have at least 20 characters.";
+    if (!requiredSkills.trim()) next.requiredSkills = "Please list at least one required skill.";
+    if (!description.trim()) next.description = "Please enter a job description.";
+    else if (description.trim().length < 30) next.description = "Description must have at least 30 characters.";
+    else if (description.trim().length > 500) next.description = "Description cannot exceed 500 characters.";
+    if (salaryType === "default") next.salaryType = "Please select a salary type.";
+    if (salaryType === "Fixed Salary" && !fixedSalary) next.salaryType = "Please enter the fixed salary.";
+    if (salaryType === "Ranged Salary") {
+      if (!salaryFrom || !salaryTo) next.salaryType = "Please enter both salary values.";
+      else if (Number(salaryFrom) > Number(salaryTo)) next.salaryType = "The minimum salary cannot be higher than the maximum.";
+    }
+    return next;
+  };
 
   const handleJobPost = async (e) => {
     e.preventDefault();
-    if (submitting) return; // prevent duplicate job creation on repeated clicks
-    if (!country) {
-      toast.error("Please select a country");
+    if (submitLock.current) return; // block a second submit from a double-click
+
+    const found = validate();
+    setErrors(found);
+    if (Object.keys(found).length > 0) {
+      toast.error("Please fix the marked fields.");
+      const first = document.getElementById(`job-field-${Object.keys(found)[0]}`);
+      if (first && first.focus) first.focus();
       return;
     }
 
@@ -43,12 +75,9 @@ const PostJob = () => {
       setSalaryTo("");
     } else if (salaryType === "Ranged Salary") {
       setFixedSalary("");
-    } else {
-      setSalaryFrom("");
-      setSalaryTo("");
-      setFixedSalary("");
     }
     
+    submitLock.current = true;
     setSubmitting(true);
     try {
       const payload = {
@@ -75,12 +104,35 @@ const PostJob = () => {
         headers: { "Content-Type": "application/json" } 
       });
       toast.success(res.data.message);
-      navigateTo("/job/me");
+      // Keep the form values and show the confirmed job with a direct link.
+      setCreated(res.data.job);
     } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to post job");
+      // Every value the employer typed stays in the form, so a recoverable
+      // failure (network drop, server error) can be sent again as it is.
+      toast.error(err.response?.data?.message || "Failed to post job. Your input is kept — try again.");
     } finally {
+      submitLock.current = false;
       setSubmitting(false);
     }
+  };
+
+  const resetForm = () => {
+    setCreated(null);
+    setTitle("");
+    setDescription("");
+    setCategory("");
+    setCountry(null);
+    setCity("");
+    setLocation("");
+    setSalaryFrom("");
+    setSalaryTo("");
+    setFixedSalary("");
+    setSalaryType("default");
+    setRequiredSkills("");
+    setJobType("Full-time");
+    setExperienceLevel("Entry");
+    setDeadline("");
+    setErrors({});
   };
 
   // Custom styles for react-select to match tailwind
@@ -121,7 +173,38 @@ const PostJob = () => {
           <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">Fill in the details below to attract top talent to your organization.</p>
         </div>
 
-        <form onSubmit={handleJobPost} className="px-6 py-8 sm:p-10 space-y-8">
+        {created ? (
+          <div className="px-6 py-10 sm:p-10">
+            <div className="rounded-xl border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 p-6">
+              <h4 className="text-xl font-bold text-green-900 dark:text-green-300">Job published</h4>
+              <p className="mt-1 text-sm text-green-800 dark:text-green-400">
+                The server saved “{created.title}”. Its job ID is {created._id}.
+              </p>
+              <div className="mt-5 flex flex-col sm:flex-row gap-3">
+                <Link
+                  to={`/job/${created._id}`}
+                  className="inline-flex justify-center items-center px-5 py-2.5 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                >
+                  Open the public job page
+                </Link>
+                <Link
+                  to="/job/me"
+                  className="inline-flex justify-center items-center px-5 py-2.5 rounded-lg text-sm font-bold text-blue-700 dark:text-blue-300 bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors"
+                >
+                  Manage in My Jobs
+                </Link>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="inline-flex justify-center items-center px-5 py-2.5 rounded-lg text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-800 border border-gray-300 dark:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors"
+                >
+                  Post another job
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : (
+        <form onSubmit={handleJobPost} noValidate className="px-6 py-8 sm:p-10 space-y-8">
           {/* Live preview (F9): mirrors the form state so an employer sees the
               candidate-facing card before publishing. Pure display, no request. */}
           <div className="rounded-xl border border-dashed border-blue-300 dark:border-blue-800 bg-blue-50/60 dark:bg-blue-900/10 p-5">
@@ -168,14 +251,19 @@ const PostJob = () => {
                 onChange={(e) => setTitle(e.target.value)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 placeholder="e.g. Senior Software Engineer"
+                id="job-field-title"
+                aria-invalid={Boolean(errors.title)}
                 required
               />
+              {errors.title && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.title}</p>}
             </div>
 
             <div className="sm:col-span-1">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Category</label>
               <select
                 value={category}
+                id="job-field-category"
+                aria-invalid={Boolean(errors.category)}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                 required
@@ -192,20 +280,24 @@ const PostJob = () => {
                 <option value="MERN Stack Development">MERN STACK Development</option>
                 <option value="Data Entry Operator">Data Entry Operator</option>
               </select>
+              {errors.category && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.category}</p>}
             </div>
 
             <div className="sm:col-span-1">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Country</label>
-              <div className="dark:text-gray-900">
+              <div id="job-field-country" tabIndex={-1}>
                 <Select
+                  inputId="job-field-country-input"
                   options={countryOptions}
                   value={country}
                   onChange={setCountry}
                   placeholder="Search Country..."
                   styles={selectStyles}
                   classNamePrefix="react-select"
+                  aria-invalid={Boolean(errors.country)}
                 />
               </div>
+              {errors.country && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.country}</p>}
             </div>
 
             <div className="sm:col-span-1">
@@ -216,8 +308,11 @@ const PostJob = () => {
                 onChange={(e) => setCity(e.target.value)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 transition-all"
                 placeholder="City"
+                id="job-field-city"
+                aria-invalid={Boolean(errors.city)}
                 required
               />
+              {errors.city && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.city}</p>}
             </div>
 
             <div className="sm:col-span-1">
@@ -228,8 +323,11 @@ const PostJob = () => {
                 onChange={(e) => setLocation(e.target.value)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 transition-all"
                 placeholder="Office Address or 'Remote'"
+                id="job-field-location"
+                aria-invalid={Boolean(errors.location)}
                 required
               />
+              {errors.location && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.location}</p>}
             </div>
 
             <div className="sm:col-span-1">
@@ -240,14 +338,18 @@ const PostJob = () => {
                 onChange={(e) => setRequiredSkills(e.target.value)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 transition-all"
                 placeholder="React, Node.js, Python"
+                id="job-field-requiredSkills"
+                aria-invalid={Boolean(errors.requiredSkills)}
                 required
               />
+              {errors.requiredSkills && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.requiredSkills}</p>}
             </div>
 
             <div className="sm:col-span-1">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Job Type</label>
               <select
                 value={jobType}
+                id="job-field-job-type"
                 onChange={(e) => setJobType(e.target.value)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 transition-all"
               >
@@ -263,6 +365,7 @@ const PostJob = () => {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Experience Level</label>
               <select
                 value={experienceLevel}
+                id="job-field-experience-level"
                 onChange={(e) => setExperienceLevel(e.target.value)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 transition-all"
               >
@@ -277,6 +380,7 @@ const PostJob = () => {
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Application Deadline (optional)</label>
               <input
                 type="date"
+                id="job-field-deadline"
                 value={deadline}
                 min={new Date().toISOString().slice(0, 10)}
                 onChange={(e) => setDeadline(e.target.value)}
@@ -292,6 +396,8 @@ const PostJob = () => {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
                 <select
                   value={salaryType}
+                  id="job-field-salaryType"
+                  aria-invalid={Boolean(errors.salaryType)}
                   onChange={(e) => setSalaryType(e.target.value)}
                   className="sm:col-span-1 w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-2.5 focus:ring-2 focus:ring-blue-500 transition-all"
                 >
@@ -301,12 +407,13 @@ const PostJob = () => {
                 </select>
 
                 <div className="sm:col-span-2">
-                  {salaryType === "default" && (
-                    <p className="text-red-500 text-sm mt-2">Please select a salary type.</p>
+                  {errors.salaryType && (
+                    <p role="alert" className="text-red-600 dark:text-red-400 text-sm mt-2">{errors.salaryType}</p>
                   )}
                   {salaryType === "Fixed Salary" && (
                     <input
                       type="number"
+                      id="job-field-fixed-salary"
                       placeholder="Enter Fixed Salary Amount"
                       value={fixedSalary}
                       onChange={(e) => setFixedSalary(e.target.value)}
@@ -318,6 +425,7 @@ const PostJob = () => {
                     <div className="flex gap-4">
                       <input
                         type="number"
+                        id="job-field-salary-from"
                         placeholder="From"
                         value={salaryFrom}
                         onChange={(e) => setSalaryFrom(e.target.value)}
@@ -326,6 +434,7 @@ const PostJob = () => {
                       />
                       <input
                         type="number"
+                        id="job-field-salary-to"
                         placeholder="To"
                         value={salaryTo}
                         onChange={(e) => setSalaryTo(e.target.value)}
@@ -345,9 +454,12 @@ const PostJob = () => {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Describe the responsibilities, requirements, and benefits..."
+                id="job-field-description"
+                aria-invalid={Boolean(errors.description)}
                 className="w-full rounded-lg border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-700 dark:text-white border px-4 py-3 focus:ring-2 focus:ring-blue-500 transition-all"
                 required
               />
+              {errors.description && <p role="alert" className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.description}</p>}
             </div>
           </div>
 
@@ -361,6 +473,7 @@ const PostJob = () => {
             </button>
           </div>
         </form>
+        )}
       </div>
     </section>
   );

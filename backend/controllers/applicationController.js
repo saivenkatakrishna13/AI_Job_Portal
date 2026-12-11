@@ -64,7 +64,10 @@ export const postApplication = catchAsyncErrors(async (req, res, next) => {
   // deadline has passed counts as closed too (Part A #11).
   const pastDeadline =
     jobDetails.deadline && new Date(jobDetails.deadline) < new Date();
-  if (jobDetails.expired || pastDeadline) {
+  if (jobDetails.status === "Draft") {
+    return next(new ErrorHandler("This job is not published yet.", 400));
+  }
+  if (jobDetails.expired || jobDetails.status === "Closed" || pastDeadline) {
     return next(new ErrorHandler("This job is closed and no longer accepting applications.", 400));
   }
 

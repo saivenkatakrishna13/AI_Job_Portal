@@ -47,8 +47,18 @@ const statusBadge = (status) => {
 const CandidateDashboard = () => {
   const { user, setUser } = useContext(Context);
   const [file, setFile] = useState(null);
-  const [loading, setLoading] = useState(false);
+  // One explicit state for the résumé, so the user always knows what happened:
+  // idle -> selected -> uploading -> uploaded -> analyzing -> complete
+  // A failure at any step moves to "failed" with a message and a next action.
+  const [resumeState, setResumeState] = useState("idle");
+  const [resumeError, setResumeError] = useState("");
+  // "upload" or "analysis": tells the user which step failed and what to retry.
+  const [failureStage, setFailureStage] = useState("");
+  const [uploadedName, setUploadedName] = useState("");
   const [analysis, setAnalysis] = useState(null);
+  // Set while upload/analysis runs, so a refresh of the user object does not
+  // overwrite the state the operation is showing.
+  const uploadOrAnalysisInFlight = useRef(false);
   const [applications, setApplications] = useState([]);
   const [topMatches, setTopMatches] = useState([]);
   const [dataLoading, setDataLoading] = useState(true);
@@ -63,11 +73,29 @@ const CandidateDashboard = () => {
     return Math.round((matchCount / jobSkills.length) * 100);
   };
 
+  const savedResumeUrl = user?.resume?.url || "";
+  const hasSavedResume = Boolean(savedResumeUrl);
+
+  const formatSize = (bytes) =>
+    bytes >= 1024 * 1024
+      ? `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+      : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+
   // Load data on mount + whenever user changes
   useEffect(() => {
-    // Restore analysis from user context (persists across reloads via getUser)
+    // Restore the server-confirmed résumé state from GET /user/getuser, so a
+    // refresh shows the same saved résumé and analysis as before (or the
+    // "saved, not analysed" state when analysis has not run yet).
+    if (uploadOrAnalysisInFlight.current) return;
     if (user?.resumeAnalysis) {
       setAnalysis(user.resumeAnalysis);
+      setResumeState("complete");
+    } else if (user?.resume?.url) {
+      setAnalysis(null);
+      setResumeState("uploaded");
+    } else {
+      setAnalysis(null);
+      setResumeState("idle");
     }
 
     const fetchData = async () => {
@@ -104,58 +132,120 @@ const CandidateDashboard = () => {
 
   const handleFileChange = (e) => {
     const selectedFile = e.target.files[0];
-    if (selectedFile && selectedFile.type === "application/pdf") {
-      setFile(selectedFile);
-    } else if (selectedFile) {
-      toast.error("Please upload a PDF file.");
+    if (!selectedFile) return;
+    const looksLikePdf =
+      selectedFile.type === "application/pdf" || selectedFile.name.toLowerCase().endsWith(".pdf");
+    if (!looksLikePdf) {
+      setResumeState("failed");
+      setFailureStage("upload");
+      setResumeError("Choose a PDF file. Other formats are not supported.");
       e.target.value = "";
+      return;
+    }
+    if (selectedFile.size > 5 * 1024 * 1024) {
+      setResumeState("failed");
+      setFailureStage("upload");
+      setResumeError(
+        `This file is ${formatSize(selectedFile.size)}. The largest allowed résumé is 5 MB.`
+      );
+      e.target.value = "";
+      return;
+    }
+    setFile(selectedFile);
+    setResumeError("");
+    setResumeState("selected");
+  };
+
+  // Re-score the job list with the skills from a fresh analysis.
+  const rescoreJobs = async (skills) => {
+    if (!skills || skills.length === 0) return;
+    try {
+      const jobsRes = await api.get("/job/getall?limit=100");
+      const allJobs = jobsRes.data.jobs || [];
+      const scoredJobs = allJobs
+        .map(job => ({ ...job, match: getMatchScore(job, skills) }))
+        .filter(j => j.match > 0)
+        .sort((a, b) => b.match - a.match);
+      setTopMatches(scoredJobs.slice(0, 3));
+    } catch {
+      /* the match list is secondary; the résumé state is what matters */
     }
   };
 
-  // Fix 1: Upload + analyze + refresh user context
+  // Analyze the résumé that is already saved on the server. No file argument:
+  // this is also the retry path after an analysis failure.
+  const runAnalysis = async ({ resumeJustUploaded = false } = {}) => {
+    if (!resumeJustUploaded && !hasSavedResume) {
+      setResumeState("failed");
+      setFailureStage("upload");
+      setResumeError("Upload a résumé first, then run the analysis.");
+      return;
+    }
+    uploadOrAnalysisInFlight.current = true;
+    setResumeState("analyzing");
+    setResumeError("");
+    try {
+      const aiRes = await api.post("/ai/analyze-resume");
+      const freshAnalysis = aiRes.data.analysis;
+      setAnalysis(freshAnalysis);
+      const userRes = await api.get("/user/getuser");
+      uploadOrAnalysisInFlight.current = false;
+      setUser(userRes.data.user);
+      setResumeState("complete");
+      toast.success("Résumé analysis complete.");
+      await rescoreJobs(freshAnalysis?.technicalSkills || []);
+    } catch (error) {
+      uploadOrAnalysisInFlight.current = false;
+      setResumeState("failed");
+      setFailureStage("analysis");
+      setResumeError(
+        error.response?.data?.message ||
+          "The analysis failed. Your résumé is saved — retry the analysis."
+      );
+    }
+  };
+
   const uploadResume = async () => {
-    if (!file) { toast.error("Please select a PDF file first."); return; }
-    setLoading(true);
+    if (!file) {
+      setResumeState("failed");
+      setFailureStage("upload");
+      setResumeError("Select a PDF file first.");
+      return;
+    }
+    uploadOrAnalysisInFlight.current = true;
+    setResumeState("uploading");
+    setResumeError("");
+    setUploadedName(file.name);
     const formData = new FormData();
     formData.append("resume", file);
 
     try {
-      // Step 1: Upload PDF, extract text, save to user.resumeText
       await api.post("/user/upload-resume", formData, {
         headers: { "Content-Type": "multipart/form-data" },
       });
-      toast.success("Resume uploaded! Running AI analysis...");
+    } catch (error) {
+      uploadOrAnalysisInFlight.current = false;
+      setResumeState("failed");
+      setFailureStage("upload");
+      setResumeError(
+        error.response?.data?.message || "The résumé could not be uploaded. Try again."
+      );
+      return;
+    }
 
-      // Step 2: Groq analyzes resumeText
-      const aiRes = await api.post("/ai/analyze-resume");
-      const freshAnalysis = aiRes.data.analysis;
-      setAnalysis(freshAnalysis);
-
-      // Step 3: Refresh user in global context so resumeAnalysis persists
+    // The upload is confirmed by the server: clear the picker, refresh the
+    // saved résumé, then analyse it.
+    setFile(null);
+    if (fileInputRef.current) fileInputRef.current.value = "";
+    try {
       const userRes = await api.get("/user/getuser");
       setUser(userRes.data.user);
-
-      toast.success("AI analysis complete! Your resume score is ready.");
-      setFile(null);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-
-      // Step 4: Re-score jobs with new skills
-      const jobsRes = await api.get("/job/getall?limit=100");
-      const allJobs = jobsRes.data.jobs || [];
-      const skills = freshAnalysis?.technicalSkills || [];
-      if (skills.length > 0) {
-        const scoredJobs = allJobs
-          .map(job => ({ ...job, match: getMatchScore(job, skills) }))
-          .filter(j => j.match > 0)
-          .sort((a, b) => b.match - a.match);
-        setTopMatches(scoredJobs.slice(0, 3));
-      }
-    } catch (error) {
-      console.error("Upload/analysis error:", error);
-      toast.error(error.response?.data?.message || "Analysis failed. Please try again.");
-    } finally {
-      setLoading(false);
+    } catch {
+      /* the upload succeeded; the panel still shows the next step */
     }
+    setResumeState("uploaded");
+    uploadOrAnalysisInFlight.current = false;
+    await runAnalysis({ resumeJustUploaded: true });
   };
 
   // Fix 3: Compute pipeline stage from most recent application
@@ -251,43 +341,97 @@ const CandidateDashboard = () => {
                   <Zap className="mr-2 text-blue-600 dark:text-blue-400" size={20} />
                   AI Resume Analyzer
                 </h3>
-                {analysis && (
-                  <button
-                    onClick={() => { setAnalysis(null); setFile(null); }}
-                    className="text-xs text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400 flex items-center gap-1 transition-colors"
-                  >
-                    <RefreshCw size={12} /> Re-upload
-                  </button>
-                )}
+                <span
+                  data-resume-state={resumeState}
+                  className={`rounded-full px-3 py-1 text-xs font-semibold ${
+                    resumeState === "complete"
+                      ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
+                      : resumeState === "failed"
+                        ? "bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300"
+                        : resumeState === "uploading" || resumeState === "analyzing"
+                          ? "bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300"
+                          : "bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200"
+                  }`}
+                >
+                  {{
+                    idle: "No résumé",
+                    selected: "File selected",
+                    uploading: "Uploading",
+                    uploaded: "Saved, not analysed",
+                    analyzing: "Analysing",
+                    complete: "Analysed",
+                    failed: "Failed",
+                  }[resumeState] || "No résumé"}
+                </span>
               </div>
               <div className="p-6">
-                {!analysis ? (
+                {!analysis || resumeState !== "complete" ? (
                   <div className="text-center py-8">
-                    {loading ? (
-                      <>
+                    {resumeState === "uploading" || resumeState === "analyzing" ? (
+                      <div aria-live="polite">
                         <Loader2 className="mx-auto h-12 w-12 text-blue-500 animate-spin mb-4" />
                         <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                          Groq is analyzing your resume...
+                          {resumeState === "uploading"
+                            ? `Uploading ${uploadedName || "your résumé"}…`
+                            : "Analyzing your saved résumé…"}
                         </h3>
                         <p className="text-gray-500 dark:text-gray-400 mb-2 max-w-sm mx-auto text-sm">
-                          Extracting skills, scoring experience, computing job compatibility.
+                          {resumeState === "uploading"
+                            ? "The file is saved on the server. No analysis runs until the upload is complete."
+                            : "Groq is reading the saved résumé. This takes 10–20 seconds."}
                         </p>
-                        <p className="text-xs text-gray-400 dark:text-gray-500">This takes 10–20 seconds</p>
-                      </>
+                      </div>
                     ) : (
                       <>
-                        <UploadCloud className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 mb-4" />
-                        <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
-                          Upload your resume for AI insights
-                        </h3>
-                        <p className="text-gray-500 dark:text-gray-400 mb-6 max-w-sm mx-auto text-sm">
-                          Get a score, extract your skills, and let Groq match you with perfect jobs.
-                        </p>
-                        <div className="flex flex-col items-center max-w-xs mx-auto gap-3">
+                        {/* One heading per step. A green tick appears only after
+                            the server confirmed an action. */}
+                        {resumeState === "uploaded" ? (
+                          <div>
+                            <CheckCircle className="mx-auto h-12 w-12 text-green-500 mb-3" />
+                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">
+                              Résumé saved
+                            </h3>
+                            <p className="text-gray-500 dark:text-gray-400 max-w-sm mx-auto text-sm">
+                              The server stored your résumé. The AI analysis has not run yet.
+                            </p>
+                          </div>
+                        ) : resumeState === "failed" ? (
+                          <div>
+                            <AlertCircle className="mx-auto h-12 w-12 text-red-500 mb-3" />
+                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-1">
+                              {failureStage === "analysis" ? "Résumé saved, analysis failed" : "That file was not accepted"}
+                            </h3>
+                          </div>
+                        ) : (
+                          <div>
+                            <UploadCloud className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 mb-4" />
+                            <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-2">
+                              Upload your résumé for AI insights
+                            </h3>
+                            <p className="text-gray-500 dark:text-gray-400 mb-2 max-w-sm mx-auto text-sm">
+                              Get a score, extract your skills, and let Groq match you with jobs.
+                            </p>
+                          </div>
+                        )}
+
+                        {resumeState === "failed" && resumeError && (
+                          <div
+                            role="alert"
+                            className="max-w-md mx-auto mt-2 mb-4 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-left"
+                          >
+                            <p className="text-sm text-red-700 dark:text-red-300">{resumeError}</p>
+                          </div>
+                        )}
+
+                        <div className="flex flex-col items-center max-w-md mx-auto gap-3">
+                          <p className="text-xs text-gray-500 dark:text-gray-400">
+                            PDF only · up to 5 MB · text-based (not a scan)
+                          </p>
                           <input
                             ref={fileInputRef}
+                            id="resume-file-input"
                             type="file"
-                            accept=".pdf"
+                            accept="application/pdf,.pdf"
                             onChange={handleFileChange}
                             className="block w-full text-sm text-gray-500 dark:text-gray-400
                               file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0
@@ -296,26 +440,80 @@ const CandidateDashboard = () => {
                               dark:hover:file:bg-blue-900/50 cursor-pointer"
                           />
                           {file && (
-                            <p className="text-xs text-green-600 dark:text-green-400 font-medium">
-                              ✓ {file.name}
-                            </p>
+                            <div className="w-full flex items-center justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-600 bg-gray-50 dark:bg-gray-700/50 px-3 py-2 text-left">
+                              <div className="min-w-0">
+                                <p className="truncate text-sm font-medium text-gray-900 dark:text-white">
+                                  {file.name}
+                                </p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                  {formatSize(file.size)} · PDF · max 5 MB
+                                </p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setFile(null);
+                                  setResumeError("");
+                                  setResumeState(hasSavedResume ? "uploaded" : "idle");
+                                  if (fileInputRef.current) fileInputRef.current.value = "";
+                                }}
+                                className="text-xs font-semibold text-gray-600 dark:text-gray-300 hover:text-red-600 dark:hover:text-red-400"
+                              >
+                                Remove
+                              </button>
+                            </div>
                           )}
-                          <button
-                            onClick={uploadResume}
-                            disabled={loading || !file}
-                            className="w-full inline-flex justify-center items-center px-4 py-2.5 border border-transparent
-                              rounded-full shadow-sm text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700
-                              focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500
-                              disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                          >
-                            {file ? "Analyze Resume with AI" : "Select a PDF first"}
-                          </button>
+                          {(resumeState === "uploaded" || (resumeState === "failed" && failureStage === "analysis" && hasSavedResume)) && (
+                            <button
+                              onClick={() => runAnalysis()}
+                              className="w-full inline-flex justify-center items-center px-4 py-2.5 rounded-full text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
+                            >
+                              {resumeState === "uploaded" ? "Analyze résumé" : "Retry analysis"}
+                            </button>
+                          )}
+                          {resumeState !== "uploaded" && (
+                            <button
+                              onClick={uploadResume}
+                              disabled={!file}
+                              className="w-full inline-flex justify-center items-center px-4 py-2.5 border border-transparent
+                                rounded-full shadow-sm text-sm font-semibold text-white bg-blue-600 hover:bg-blue-700
+                                focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500
+                                disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                            >
+                              {file ? "Upload and analyze" : "Select a PDF first"}
+                            </button>
+                          )}
+                          {hasSavedResume && (
+                            <a
+                              href={savedResumeUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                            >
+                              View saved résumé
+                            </a>
+                          )}
                         </div>
                       </>
                     )}
                   </div>
                 ) : (
                   <div>
+                    <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-800 px-4 py-2">
+                      <p className="flex items-center text-sm font-medium text-green-800 dark:text-green-300">
+                        <CheckCircle size={16} className="mr-2" /> Résumé uploaded and analysed
+                      </p>
+                      {savedResumeUrl && (
+                        <a
+                          href={savedResumeUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-semibold text-green-700 dark:text-green-300 hover:underline"
+                        >
+                          View saved résumé
+                        </a>
+                      )}
+                    </div>
                     <div className="flex flex-wrap md:flex-nowrap gap-6">
                       {/* Score Ring */}
                       <div className="w-full md:w-1/3 flex flex-col items-center justify-center p-6 bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl border border-blue-100 dark:border-blue-900/30">

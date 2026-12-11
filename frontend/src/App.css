@@ -32,3 +32,34 @@ html.dark {
 .animate-spin, [class*="animate-"] {
   transition: none !important;
 }
+
+/* Visible keyboard focus on every interactive element, in both themes. */
+:where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+.dark :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline-color: #60a5fa;
+}
+
+/* Anchor targets must clear the fixed navigation bar. */
+#interview-prep {
+  scroll-margin-top: 6rem;
+}
+
+/* react-select (the Country field): the selected value must stay readable in
+   both themes. The component draws these parts with inline styles, so the
+   theme overrides need !important. */
+.react-select__single-value { color: #111827 !important; }
+.react-select__input-container { color: #111827 !important; }
+.react-select__placeholder { color: #6b7280 !important; }
+.dark .react-select__single-value { color: #f9fafb !important; }
+.dark .react-select__input-container { color: #f9fafb !important; }
+.dark .react-select__placeholder { color: #9ca3af !important; }
+.dark .react-select__control { background-color: #374151 !important; border-color: #4b5563 !important; }
+.dark .react-select__menu { background-color: #1f2937 !important; }
+.dark .react-select__option { background-color: #1f2937 !important; color: #f9fafb !important; }
+.dark .react-select__option--is-focused { background-color: #374151 !important; }
+.dark .react-select__option--is-selected { background-color: #2563eb !important; color: #ffffff !important; }
+.dark .react-select__indicator { color: #9ca3af !important; }
+.dark .react-select__indicator-separator { background-color: #4b5563 !important; }
