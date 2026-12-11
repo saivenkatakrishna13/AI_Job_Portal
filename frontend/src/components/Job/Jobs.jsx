@@ -359,7 +359,7 @@ const Jobs = () => {
               <input
                 type="text"
                 aria-label="Search jobs by title or keyword"
-                placeholder="Search jobs by title or keyword..."
+                placeholder="Search jobs…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 className="block w-full min-w-0 bg-[var(--cb-surface)] pl-11 pr-4 py-4 border-transparent focus:ring-0 text-[var(--cb-text)] placeholder:text-[var(--cb-text-faint)] sm:text-lg"

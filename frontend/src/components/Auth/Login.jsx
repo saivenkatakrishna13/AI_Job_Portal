@@ -127,12 +127,12 @@ const Login = () => {
   const passwordFloated = passwordFocused || password.length > 0;
 
   return (
-    <section className="min-h-screen flex items-center justify-center bg-gradient-to-br from-blue-50 to-indigo-100 dark:from-gray-900 dark:to-gray-800 transition-colors duration-300 py-12 px-4 sm:px-6 lg:px-8 mt-16">
+    <section className="relative min-h-screen flex items-center justify-center bg-[var(--cb-bg)] py-16 px-4 sm:px-6 lg:px-8 mt-16">
       <motion.div
         variants={fadeIn("up", 0.1)}
         initial="hidden"
         animate="show"
-        className="max-w-5xl w-full bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden flex border border-gray-100 dark:border-gray-700"
+        className="max-w-5xl w-full bg-[var(--cb-surface)] rounded-2xl shadow-xl overflow-hidden flex border border-[var(--cb-border)]"
       >
         {/* Form Section */}
         <motion.div
