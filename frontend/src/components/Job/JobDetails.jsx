@@ -416,7 +416,7 @@ const JobDetails = () => {
               </div>
             )}
 
-            <div className="lg:sticky lg:top-24 bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
+            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700">
               <div className="p-6">
                 <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Salary</p>
                 <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">
