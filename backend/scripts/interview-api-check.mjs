@@ -303,6 +303,13 @@ const main = async () => {
     .countDocuments({ application: new mongoose.Types.ObjectId(application._id), active: true });
   check("the cancelled interview no longer blocks a new one", liveAfterCancel === 0);
 
+  res = await candidate.get("/application/jobseeker/getall");
+  check(
+    "the application list keeps the cancelled interview",
+    res.data.applications?.[0]?.interview?.status === "Cancelled",
+    res.data.applications?.[0]?.interview?.status
+  );
+
   res = await employer.post("/interview/propose", goodSlot);
   check("a new interview can be proposed after a cancellation", res.status === 201, res.data?.message);
   const secondInterview = res.data.interview;

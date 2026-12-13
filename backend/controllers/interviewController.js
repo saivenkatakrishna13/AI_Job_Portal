@@ -118,11 +118,18 @@ const interviewSummary = (interview) => {
 // meeting the interview record holds.
 export const attachInterviews = async (applications) => {
   if (!applications.length) return applications;
+  // Every interview is loaded, newest first, so a cancelled meeting still
+  // appears with its reason and history. The live one wins when both exist.
   const interviews = await Interview.find({
     application: { $in: applications.map((app) => app._id) },
-    active: true,
-  }).lean();
-  const byApplication = new Map(interviews.map((item) => [String(item.application), item]));
+  })
+    .sort({ active: -1, createdAt: -1 })
+    .lean();
+  const byApplication = new Map();
+  for (const item of interviews) {
+    const key = String(item.application);
+    if (!byApplication.has(key)) byApplication.set(key, item);
+  }
   return applications.map((app) => {
     const doc = typeof app.toObject === "function" ? app.toObject() : { ...app };
     return {

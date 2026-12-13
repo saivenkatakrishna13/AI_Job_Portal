@@ -498,7 +498,7 @@ const MyApplications = () => {
                     jobId={typeof employerDetail.jobId === "object" ? employerDetail.jobId?._id : employerDetail.jobId}
                     onRefresh={refresh}
                   />
-                  {employerDetail.interview.status !== "Cancelled" && (
+                  {employerDetail.interview.status !== "Cancelled" ? (
                     <button
                       type="button"
                       onClick={() => setScheduleTarget(employerDetail)}
@@ -506,7 +506,15 @@ const MyApplications = () => {
                     >
                       <CalendarClock size={14} aria-hidden="true" /> Propose a new time
                     </button>
-                  )}
+                  ) : ["Shortlisted", "Interview"].includes(employerDetail.status || "Applied") ? (
+                    <button
+                      type="button"
+                      onClick={() => setScheduleTarget(employerDetail)}
+                      className="mt-2 inline-flex items-center gap-2 rounded-lg bg-[var(--cb-brand-500)] px-3 py-2 text-xs font-bold text-white hover:bg-[var(--cb-brand-600)]"
+                    >
+                      <CalendarClock size={14} aria-hidden="true" /> Schedule a new interview
+                    </button>
+                  ) : null}
                 </>
               ) : ["Shortlisted", "Interview"].includes(employerDetail.status || "Applied") ? (
                 <button
