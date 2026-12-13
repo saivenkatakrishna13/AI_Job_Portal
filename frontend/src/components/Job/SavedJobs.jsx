@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import api from "../../utils/api";
 import toast from "react-hot-toast";
 import { Bookmark, MapPin, Briefcase, ChevronRight } from "lucide-react";
+import { formatSalary } from "../../utils/format";
+import WorkspaceHeader from "../ui/WorkspaceHeader";
 
 // Saved jobs survive a refresh because they live in the database, not in the
 // browser. A job that was closed after it was saved stays in the list and is
@@ -31,12 +33,49 @@ const SavedJobs = () => {
     fetchSaved();
   }, []);
 
+  // Removal is immediate but recoverable: the job is kept in memory with its
+  // original position and offered back through an Undo action.
   const removeSaved = async (jobId) => {
+    const index = jobs.findIndex((job) => job._id === jobId);
+    const removed = jobs[index];
+    if (!removed) return;
+    setJobs((prev) => prev.filter((job) => job._id !== jobId));
     try {
       await api.delete(`/job/save/${jobId}`);
-      setJobs((prev) => prev.filter((job) => job._id !== jobId));
-      toast.success("Removed from saved jobs.");
+      toast.success(
+        (t) => (
+          <span className="flex items-center gap-3">
+            Removed from saved jobs.
+            <button
+              type="button"
+              className="font-semibold underline"
+              onClick={async () => {
+                toast.dismiss(t.id);
+                try {
+                  await api.post(`/job/save/${jobId}`);
+                  setJobs((prev) => {
+                    const next = [...prev];
+                    next.splice(Math.max(0, index), 0, removed);
+                    return next;
+                  });
+                } catch {
+                  toast.error("Could not restore the saved job. Please try again.");
+                }
+              }}
+            >
+              Undo
+            </button>
+          </span>
+        ),
+        { duration: 6000 }
+      );
     } catch (error) {
+      // Put it back: the server did not remove it, so the list must not lie.
+      setJobs((prev) => {
+        const next = [...prev];
+        next.splice(Math.max(0, index), 0, removed);
+        return next;
+      });
       toast.error(error.response?.data?.message || "Could not remove the saved job.");
     }
   };
@@ -45,16 +84,21 @@ const SavedJobs = () => {
     job.expired || job.status === "Closed" || (job.deadline && new Date(job.deadline) < new Date());
 
   return (
-    <section className="min-h-screen bg-gray-50 dark:bg-gray-900 transition-colors duration-300 py-12 px-4 sm:px-6 lg:px-8 mt-16">
+    <section className="min-h-screen bg-[var(--cb-bg)] transition-colors duration-300 py-10 px-4 sm:px-6 lg:px-8 mt-16">
       <div className="max-w-4xl mx-auto">
-        <div className="mb-8">
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-gray-900 dark:text-white tracking-tight">
-            Saved jobs
-          </h1>
-          <p className="mt-2 text-gray-500 dark:text-gray-400">
-            Jobs you bookmarked. They stay here after a refresh.
-          </p>
-        </div>
+        <WorkspaceHeader
+          eyebrow="Candidate workspace"
+          title="Saved jobs"
+          description="Save jobs to compare deadlines and apply later."
+          actions={
+            <Link
+              to="/job/getall"
+              className="inline-flex items-center rounded-lg bg-[var(--cb-brand-500)] px-4 py-2.5 text-sm font-bold text-white hover:bg-[var(--cb-brand-600)]"
+            >
+              Browse jobs
+            </Link>
+          }
+        />
 
         {state === "loading" ? (
           <div className="flex justify-center items-center h-48" role="status" aria-label="Loading saved jobs">
@@ -78,12 +122,9 @@ const SavedJobs = () => {
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Open a job and select “Save job” to keep it here.
             </p>
-            <Link
-              to="/job/getall"
-              className="mt-6 inline-flex items-center px-5 py-2.5 rounded-lg text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-            >
-              Browse jobs
-            </Link>
+            <p className="mt-2 text-xs text-[var(--cb-text-muted)]">
+              Use Browse jobs at the top of this page to find a role.
+            </p>
           </div>
         ) : (
           <ul className="space-y-4">
@@ -111,6 +152,9 @@ const SavedJobs = () => {
                       {job.jobType || "Full-time"}
                     </span>
                     {job.category && <span>{job.category}</span>}
+                  </p>
+                  <p className="mt-1 text-sm font-semibold text-gray-800 dark:text-gray-200">
+                    {formatSalary(job)}
                   </p>
                   {isClosed(job) && (
                     <p className="mt-2 text-xs text-red-600 dark:text-red-400">

@@ -175,7 +175,13 @@ const Navbar = () => {
                       )}
                       <div className={n.read ? "pl-4" : ""}>
                         <Link
-                          to={isEmployer && n.job ? `/applications/me?jobId=${n.job}` : "/applications/me"}
+                          to={
+                            n.application
+                              ? `/applications/me?application=${n.application}`
+                              : isEmployer && n.job
+                                ? `/applications/me?jobId=${n.job}`
+                                : "/applications/me"
+                          }
                           onClick={() => setNotifOpen(false)}
                           className="block text-sm text-[var(--cb-text)] hover:text-[var(--cb-brand-500)] hover:underline"
                         >

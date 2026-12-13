@@ -1,25 +1,37 @@
-import React, { useContext, useEffect, useMemo, useState } from "react";
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import api from "../../utils/api";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import toast from "react-hot-toast";
 import { Context } from "../../main";
 import {
   Search,
   Filter,
   MapPin,
-  DollarSign,
-  Sparkles,
+  Banknote,
   Briefcase,
   ChevronRight,
   SlidersHorizontal,
   X,
+  Bookmark,
+  BookmarkCheck,
+  CheckCircle2,
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { fadeIn, staggerContainer } from "../../utils/animations";
 import Drawer from "../ui/Drawer";
 import Pagination from "../ui/Pagination";
 import Skeleton from "../ui/Skeleton";
+import { MatchBadge } from "../ui/MatchMeter";
+import { formatSalary } from "../../utils/format";
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
+// Sorting happens in the API, before pagination. Only orders that compare like
+// units are offered: salary sorting across currencies is not honest.
+const SORTS = [
+  ["newest", "Newest first"],
+  ["oldest", "Oldest first"],
+  ["deadline", "Closing soon"],
+];
 const JOB_TYPES = [
   ["Full-time", "Full-time"],
   ["Part-time", "Part-time"],
@@ -37,8 +49,16 @@ const Jobs = () => {
   const [jobs, setJobs] = useState([]);
   const [state, setState] = useState("loading"); // loading | ready | error
   const [totalJobs, setTotalJobs] = useState(null);
+  const [totalPages, setTotalPages] = useState(1);
   const [errorMessage, setErrorMessage] = useState("");
   const { isAuthorized, user } = useContext(Context);
+  // Which of these jobs the candidate saved or applied to. Loaded once, kept
+  // in sync when a save is toggled, so the card never shows a stale state.
+  const [savedIds, setSavedIds] = useState(() => new Set());
+  const [appliedIds, setAppliedIds] = useState(() => new Set());
+  const [pendingSave, setPendingSave] = useState(null);
+  // Guards against a slow, older response overwriting a newer search.
+  const requestRef = useRef(0);
 
   // The URL is the single source of truth for filters, so Back, Forward and a
   // shared link all reproduce the same list.
@@ -54,15 +74,35 @@ const Jobs = () => {
   const [search, setSearch] = useState(urlSearch);
   const [location, setLocation] = useState(urlLocation);
 
-  // Presentation-only state: sort, paging, mobile filters.
-  const [sort, setSort] = useState("newest");
-  const [page, setPage] = useState(1);
+  // Paging and sort live in the URL too, so Back restores the same page.
+  const urlSort = searchParams.get("sort") || "newest";
+  const urlPage = Math.max(1, Number(searchParams.get("page")) || 1);
+  const sort = SORTS.some(([value]) => value === urlSort) ? urlSort : "newest";
+  const page = urlPage;
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const navigateTo = useNavigate();
+
+  const setPage = (nextPage) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextPage > 1) next.set("page", String(nextPage));
+    else next.delete("page");
+    setSearchParams(next);
+  };
+
+  const setSort = (nextSort) => {
+    const next = new URLSearchParams(searchParams);
+    if (nextSort && nextSort !== "newest") next.set("sort", nextSort);
+    else next.delete("sort");
+    next.delete("page");
+    setSearchParams(next);
+  };
 
   const setParam = (key, value) => {
     const next = new URLSearchParams(searchParams);
     if (value) next.set(key, value);
     else next.delete(key);
+    // Any filter change starts again at page 1.
+    next.delete("page");
     setSearchParams(next);
   };
 
@@ -109,23 +149,38 @@ const Jobs = () => {
     return Array.from(set).sort();
   }, [allCategories, urlCategory]);
 
+  const buildQuery = (targetPage = page) => {
+    const queryParams = new URLSearchParams();
+    if (urlSearch) queryParams.append("search", urlSearch);
+    if (urlCategory) queryParams.append("category", urlCategory);
+    if (urlLocation) queryParams.append("location", urlLocation);
+    if (urlJobType) queryParams.append("jobType", urlJobType);
+    if (urlLevel) queryParams.append("experienceLevel", urlLevel);
+    queryParams.append("sort", sort);
+    queryParams.append("page", String(targetPage));
+    queryParams.append("limit", String(PAGE_SIZE));
+    return queryParams;
+  };
+
   const fetchJobs = async () => {
+    const requestId = requestRef.current + 1;
+    requestRef.current = requestId;
     setState("loading");
     setErrorMessage("");
     try {
-      const queryParams = new URLSearchParams();
-      if (urlSearch) queryParams.append("search", urlSearch);
-      if (urlCategory) queryParams.append("category", urlCategory);
-      if (urlLocation) queryParams.append("location", urlLocation);
-      if (urlJobType) queryParams.append("jobType", urlJobType);
-      if (urlLevel) queryParams.append("experienceLevel", urlLevel);
-
-      const res = await api.get(`/job/getall?limit=100&${queryParams.toString()}`);
+      const res = await api.get(`/job/getall?${buildQuery().toString()}`);
+      // Ignore a late answer for an older search.
+      if (requestRef.current !== requestId) return;
       setJobs(res.data.jobs || []);
       setTotalJobs(res.data.totalJobs ?? (res.data.jobs || []).length);
+      setTotalPages(res.data.totalPages || 1);
+      // Facet counts come from the API, so a category outside this page is
+      // still offered in the dropdown.
+      const facets = res.data.facets?.categories || [];
+      setAllCategories(facets.map((entry) => entry.name));
       setState("ready");
     } catch (error) {
-      // A failed request is its own state: it must not look like "no jobs".
+      if (requestRef.current !== requestId) return;
       setJobs([]);
       setState("error");
       setErrorMessage(
@@ -134,44 +189,69 @@ const Jobs = () => {
     }
   };
 
-  // Load the full category list once (independent of active filters) so the
-  // dropdown reflects every category an employer has actually posted.
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await api.get("/job/getall?limit=1000");
-        if (cancelled) return;
-        const counts = {};
-        for (const job of res.data.jobs || []) {
-          if (!job.category) continue;
-          counts[job.category] = (counts[job.category] || 0) + 1;
-        }
-        setAllCategories(
-          Object.entries(counts)
-            .sort((a, b) => b[1] - a[1])
-            .map(([name]) => name)
-        );
-      } catch (error) {
-        // Non-fatal: dropdown just stays empty / deep-link only.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  // Any URL change (typing, select, Back) runs one request.
+  // Any URL change (typing, select, Back, page, sort) runs one request.
   const queryString = searchParams.toString();
   useEffect(() => {
     fetchJobs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [queryString]);
 
-  // Any filter or sort change starts from the first page.
+  // Saved and applied state, so a result card tells the truth.
   useEffect(() => {
-    setPage(1);
-  }, [queryString, sort]);
+    if (!isAuthorized || user?.role !== "Job Seeker") {
+      setSavedIds(new Set());
+      setAppliedIds(new Set());
+      return;
+    }
+    let cancelled = false;
+    Promise.all([
+      api.get("/job/saved").catch(() => null),
+      api.get("/application/jobseeker/getall").catch(() => null),
+    ]).then(([savedRes, appsRes]) => {
+      if (cancelled) return;
+      if (savedRes) setSavedIds(new Set((savedRes.data.jobs || []).map((job) => job._id)));
+      if (appsRes) {
+        setAppliedIds(
+          new Set(
+            (appsRes.data.applications || [])
+              .filter((app) => app.status !== "Withdrawn")
+              .map((app) => (typeof app.jobId === "object" ? app.jobId?._id : app.jobId))
+              .filter(Boolean)
+          )
+        );
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isAuthorized, user]);
+
+  const toggleSave = async (jobId) => {
+    if (!isAuthorized) {
+      navigateTo("/login", { state: { from: `/job/${jobId}` } });
+      return;
+    }
+    if (pendingSave) return;
+    setPendingSave(jobId);
+    const isSavedNow = savedIds.has(jobId);
+    try {
+      if (isSavedNow) {
+        await api.delete(`/job/save/${jobId}`);
+        setSavedIds((prev) => {
+          const next = new Set(prev);
+          next.delete(jobId);
+          return next;
+        });
+      } else {
+        await api.post(`/job/save/${jobId}`);
+        setSavedIds((prev) => new Set(prev).add(jobId));
+      }
+    } catch (error) {
+      toast.error(error.response?.data?.message || "Could not update the saved job.");
+    } finally {
+      setPendingSave(null);
+    }
+  };
 
   const handleSearch = (e) => {
     e?.preventDefault();
@@ -201,34 +281,9 @@ const Jobs = () => {
   ].filter(Boolean);
   const filtersActive = activeFilters.length > 0;
 
-  const sortedJobs = useMemo(() => {
-    const list = [...jobs];
-    if (sort === "salary") {
-      list.sort(
-        (a, b) =>
-          Number(b.fixedSalary || b.salaryTo || 0) -
-          Number(a.fixedSalary || a.salaryTo || 0)
-      );
-    } else if (sort === "oldest") {
-      list.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-    } else {
-      list.sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0));
-    }
-    return list;
-  }, [jobs, sort]);
-
-  const pages = Math.max(1, Math.ceil(sortedJobs.length / PAGE_SIZE));
-  const pagedJobs = sortedJobs.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-
-  const getMatchScore = (job) => {
-    if (!user?.resumeAnalysis?.technicalSkills || !job.requiredSkills || job.requiredSkills.length === 0) {
-      return null;
-    }
-    const userSkills = user.resumeAnalysis.technicalSkills.map((s) => s.toLowerCase());
-    const jobSkills = job.requiredSkills.map((s) => s.toLowerCase());
-    const matchCount = jobSkills.filter((s) => userSkills.includes(s)).length;
-    return Math.round((matchCount / jobSkills.length) * 100);
-  };
+  // The API already sorted and paged. The page shows exactly what it returned.
+  const pages = totalPages;
+  const pagedJobs = jobs;
 
   // Shared between the desktop sidebar and the mobile Drawer so both stay in
   // sync with exactly the same controls.
@@ -414,7 +469,7 @@ const Jobs = () => {
                 ? "Searching…"
                 : state === "error"
                   ? "Could not load"
-                  : `${sortedJobs.length} ${sortedJobs.length === 1 ? "role" : "roles"}`}
+                  : `${totalJobs ?? jobs.length} open ${(totalJobs ?? jobs.length) === 1 ? "role" : "roles"}`}
             </p>
             <label htmlFor="job-sort" className="sr-only">Sort jobs</label>
             <select
@@ -423,9 +478,9 @@ const Jobs = () => {
               onChange={(e) => setSort(e.target.value)}
               className="rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-2 text-sm text-gray-700 dark:text-gray-200"
             >
-              <option value="newest">Newest first</option>
-              <option value="oldest">Oldest first</option>
-              <option value="salary">Highest salary</option>
+              {SORTS.map(([value, label]) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
           </div>
         </div>
@@ -528,7 +583,9 @@ const Jobs = () => {
                   className="grid grid-cols-1 gap-6"
                 >
                   {pagedJobs.map((element) => {
-                    const matchScore = getMatchScore(element);
+                    const canApply = user?.role === "Job Seeker";
+                    const alreadyApplied = appliedIds.has(element._id);
+                    const saved = savedIds.has(element._id);
                     return (
                       <motion.article
                         variants={fadeIn("up")}
@@ -536,25 +593,31 @@ const Jobs = () => {
                         key={element._id}
                       >
                         <div className="flex-grow">
-                          <div className="flex justify-between items-start mb-2">
-                            <h3 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">{element.title}</h3>
-                            {user?.role === "Job Seeker" && matchScore !== null && (
-                              <span className="hidden md:inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800 shadow-sm transition-colors">
-                                <Sparkles className="h-3 w-3 mr-1 text-green-500 dark:text-green-400" />
-                                {matchScore}% Match
-                              </span>
-                            )}
+                          <div className="flex flex-wrap justify-between items-start gap-2 mb-2">
+                            <h3 className="text-xl font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
+                              {element.title}
+                            </h3>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {alreadyApplied && (
+                                <span className="inline-flex items-center gap-1 rounded-full border border-[var(--cb-success)]/40 bg-[var(--cb-success-soft)] px-2.5 py-1 text-xs font-semibold text-[var(--cb-success)]">
+                                  <CheckCircle2 className="h-3 w-3" aria-hidden="true" /> Applied
+                                </span>
+                              )}
+                              {canApply && <MatchBadge match={element.match} />}
+                            </div>
                           </div>
+                          {element.companyName && (
+                            <p className="mb-1 text-sm font-medium text-gray-600 dark:text-gray-300">{element.companyName}</p>
+                          )}
 
                           <div className="flex flex-wrap items-center gap-y-2 text-sm text-gray-600 dark:text-gray-300 mb-4">
-                            <span className="flex items-center mr-4"><MapPin className="w-4 h-4 mr-1 text-gray-400 dark:text-gray-500" />{element.city}, {element.country}</span>
-                            {element.fixedSalary ? (
-                              <span className="flex items-center mr-4"><DollarSign className="w-4 h-4 mr-1 text-gray-400 dark:text-gray-500" />{element.fixedSalary}</span>
-                            ) : element.salaryFrom && element.salaryTo ? (
-                              <span className="flex items-center mr-4"><DollarSign className="w-4 h-4 mr-1 text-gray-400 dark:text-gray-500" />{element.salaryFrom} - {element.salaryTo}</span>
-                            ) : null}
+                            <span className="flex items-center mr-4"><MapPin className="w-4 h-4 mr-1 text-gray-400 dark:text-gray-500" />{[element.city, element.country].filter(Boolean).join(", ")}</span>
+                            <span className="flex items-center mr-4"><Banknote className="w-4 h-4 mr-1 text-gray-400 dark:text-gray-500" />{formatSalary(element)}</span>
                             <span className="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded text-xs transition-colors">{element.jobType || "Full-time"}</span>
-                            <span className="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded text-xs ml-2 transition-colors">{element.experienceLevel || "Mid Level"}</span>
+                            {element.workMode && (
+                              <span className="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded text-xs ml-2 transition-colors">{element.workMode}</span>
+                            )}
+                            <span className="bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 px-2 py-0.5 rounded text-xs ml-2 transition-colors">{element.experienceLevel || "Entry"}</span>
                             {element.deadline && (
                               <span className="ml-2 text-xs text-amber-700 dark:text-amber-400">
                                 Apply by {new Date(element.deadline).toLocaleDateString()}
@@ -571,18 +634,29 @@ const Jobs = () => {
                           </div>
                         </div>
 
-                        <div className="mt-6 md:mt-0 md:ml-6 flex-shrink-0 flex items-center justify-between">
-                          {user?.role === "Job Seeker" && matchScore !== null && (
-                            <span className="md:hidden inline-flex items-center px-3 py-1 rounded-full text-xs font-bold bg-green-50 dark:bg-green-900/30 text-green-700 dark:text-green-400 border border-green-200 dark:border-green-800 transition-colors">
-                              <Sparkles className="h-3 w-3 mr-1" />
-                              {matchScore}% Match
-                            </span>
+                        <div className="mt-6 md:mt-0 md:ml-6 flex-shrink-0 flex items-center gap-2">
+                          {canApply && (
+                            <button
+                              type="button"
+                              onClick={() => toggleSave(element._id)}
+                              aria-pressed={saved}
+                              aria-label={saved ? `Remove ${element.title} from saved jobs` : `Save ${element.title}`}
+                              disabled={pendingSave === element._id}
+                              className={`inline-flex items-center justify-center rounded-lg border px-3 py-2.5 text-sm font-medium transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)] disabled:opacity-60 ${
+                                saved
+                                  ? "border-[var(--cb-brand-500)] bg-[var(--cb-brand-500)]/10 text-[var(--cb-brand-500)]"
+                                  : "border-[var(--cb-border)] text-[var(--cb-text-muted)] hover:text-[var(--cb-text)]"
+                              }`}
+                            >
+                              {saved ? <BookmarkCheck className="h-4 w-4" /> : <Bookmark className="h-4 w-4" />}
+                            </button>
                           )}
                           <Link
                             to={`/job/${element._id}`}
-                            className="inline-flex items-center justify-center px-5 py-2.5 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shadow-sm ml-auto"
+                            state={{ from: `/job/getall?${searchParams.toString()}` }}
+                            className="inline-flex items-center justify-center px-5 py-2.5 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 transition-colors shadow-sm"
                           >
-                            View Details <ChevronRight className="ml-1 w-4 h-4" />
+                            View details <ChevronRight className="ml-1 w-4 h-4" />
                           </Link>
                         </div>
                       </motion.article>

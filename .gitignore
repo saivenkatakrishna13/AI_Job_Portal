@@ -22,6 +22,7 @@ frontend/dist/
 backend/dist/
 
 # Tooling artefacts
+brag-output/
 brag-output/composition/.hyperframes/
 brag-output/composition-square/.hyperframes/
 *.log

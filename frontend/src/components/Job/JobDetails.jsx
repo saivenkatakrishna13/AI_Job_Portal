@@ -2,31 +2,167 @@ import React, { useContext, useEffect, useState } from "react";
 import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
 import api from "../../utils/api";
 import { Context } from "../../main";
-import { Sparkles, CheckCircle, XCircle, AlertCircle, RefreshCw, Briefcase, MapPin, DollarSign, Lightbulb, Bookmark, BookmarkCheck, CalendarClock, Target, MessageSquare, ChevronRight, Copy, Check } from "lucide-react";
+import { Sparkles, CheckCircle, XCircle, AlertCircle, RefreshCw, Briefcase, MapPin, Banknote, Lightbulb, Bookmark, BookmarkCheck, CalendarClock, Target, MessageSquare, ChevronRight, Copy, Check, FileText } from "lucide-react";
 import toast from "react-hot-toast";
-import { motion, animate, useMotionValue, useTransform } from "framer-motion";
+import { motion } from "framer-motion";
 import { fadeIn } from "../../utils/animations";
 import { useRecentlyViewed } from "../../hooks/useRecentlyViewed";
+import Modal from "../ui/Modal";
+import { MatchMeter } from "../ui/MatchMeter";
+import InterviewCard from "../Interview/InterviewCard";
+import { formatSalary, formatDeadline, formatDate } from "../../utils/format";
 
-function Counter({ from = 0, to }) {
-  const count = useMotionValue(from);
-  const rounded = useTransform(count, (latest) => Math.round(latest));
+// The apply dialog shows the real résumé and contact details that will be sent,
+// lets the candidate change them, and keeps the cover letter optional. Nothing
+// is prefilled with invented text.
+function ApplyDialog({ open, onClose, job, user, onSubmitted }) {
+  const [name, setName] = useState(user?.name || "");
+  const [email, setEmail] = useState(user?.email || "");
+  const [phone, setPhone] = useState(user?.phone ? String(user.phone) : "");
+  const [address, setAddress] = useState("");
+  const [coverLetter, setCoverLetter] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    const controls = animate(count, to, { duration: 1.5, ease: "easeOut" });
-    return controls.stop;
-  }, [to]);
+    if (!open) return;
+    setName(user?.name || "");
+    setEmail(user?.email || "");
+    setPhone(user?.phone ? String(user.phone) : "");
+    setAddress("");
+    setCoverLetter("");
+    setError("");
+  }, [open, user]);
 
-  return <motion.span>{rounded}</motion.span>;
+  const resumeUrl = user?.resume?.url || "";
+
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!name.trim() || !email.trim() || !phone.trim()) {
+      setError("Add your name, email and phone number so the employer can reach you.");
+      return;
+    }
+    setSubmitting(true);
+    setError("");
+    try {
+      const { data } = await api.post("/application/post", {
+        jobId: job._id,
+        name: name.trim(),
+        email: email.trim(),
+        phone: phone.trim(),
+        address: address.trim(),
+        coverLetter: coverLetter.trim(),
+      });
+      toast.success(data.message || "Application submitted.");
+      onSubmitted(data.application);
+      onClose();
+    } catch (err) {
+      // The dialog stays open with the typed values, so a retry costs nothing.
+      setError(err.response?.data?.message || "The application could not be sent. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Modal isOpen={open} onClose={onClose} title={`Apply: ${job.title || "this job"}`}>
+      <form onSubmit={submit} className="space-y-5">
+        <div className="rounded-xl border border-[var(--cb-border)] bg-[var(--cb-surface-sunken)] p-4">
+          <p className="text-xs font-semibold uppercase tracking-wide text-[var(--cb-text-muted)]">Résumé you are sending</p>
+          {resumeUrl ? (
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <p className="flex items-center gap-2 text-sm font-medium text-[var(--cb-text)]">
+                <FileText size={16} /> Your profile PDF résumé
+              </p>
+              <a
+                href={resumeUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-sm font-semibold text-[var(--cb-brand-500)] hover:underline"
+              >
+                Open to check
+              </a>
+            </div>
+          ) : (
+            <div className="mt-2 text-sm text-[var(--cb-text-muted)]">
+              <p>No résumé on your profile yet.</p>
+              <Link to="/candidate/dashboard" className="mt-1 inline-block font-semibold text-[var(--cb-brand-500)] hover:underline">
+                Upload a PDF résumé
+              </Link>
+            </div>
+          )}
+          <Link to="/candidate/dashboard" className="mt-2 inline-block text-xs font-medium text-[var(--cb-text-muted)] hover:underline">
+            Replace the file on your profile
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-[var(--cb-text)]">Full name</span>
+            <input value={name} onChange={(event) => setName(event.target.value)} className="w-full rounded-lg border border-[var(--cb-border)] bg-[var(--cb-surface)] px-3 py-2 text-[var(--cb-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]" required />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-[var(--cb-text)]">Email</span>
+            <input type="email" value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-lg border border-[var(--cb-border)] bg-[var(--cb-surface)] px-3 py-2 text-[var(--cb-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]" required />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-[var(--cb-text)]">Phone</span>
+            <input value={phone} onChange={(event) => setPhone(event.target.value)} className="w-full rounded-lg border border-[var(--cb-border)] bg-[var(--cb-surface)] px-3 py-2 text-[var(--cb-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]" required />
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block font-medium text-[var(--cb-text)]">Address <span className="font-normal text-[var(--cb-text-muted)]">(optional)</span></span>
+            <input value={address} onChange={(event) => setAddress(event.target.value)} className="w-full rounded-lg border border-[var(--cb-border)] bg-[var(--cb-surface)] px-3 py-2 text-[var(--cb-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]" />
+          </label>
+        </div>
+
+        <label className="block text-sm">
+          <span className="mb-1 block font-medium text-[var(--cb-text)]">
+            Cover letter <span className="font-normal text-[var(--cb-text-muted)]">(optional)</span>
+          </span>
+          <textarea
+            rows={5}
+            value={coverLetter}
+            onChange={(event) => setCoverLetter(event.target.value)}
+            placeholder="Why this role suits you. Leave empty to send the application without one."
+            className="w-full rounded-lg border border-[var(--cb-border)] bg-[var(--cb-surface)] px-3 py-2 text-[var(--cb-text)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]"
+          />
+        </label>
+
+        <p className="text-xs text-[var(--cb-text-muted)]">
+          One application per job. After you send it you can withdraw it, but you cannot apply twice to the same job.
+        </p>
+
+        {error && (
+          <p role="alert" className="rounded-lg border border-[var(--cb-danger)]/40 bg-[var(--cb-danger)]/10 px-3 py-2 text-sm text-[var(--cb-danger)]">
+            {error}
+          </p>
+        )}
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+          <button type="button" onClick={onClose} className="rounded-lg border border-[var(--cb-border)] px-4 py-2.5 text-sm font-semibold text-[var(--cb-text)] hover:bg-[var(--cb-surface-sunken)]">
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={submitting || !resumeUrl}
+            className="rounded-lg bg-[var(--cb-brand-500)] px-5 py-2.5 text-sm font-bold text-white hover:bg-[var(--cb-brand-600)] disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {submitting ? "Sending…" : "Send application"}
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
 }
 
 const JobDetails = () => {
   const { id } = useParams();
   const [job, setJob] = useState({});
-  const [aiMatch, setAiMatch] = useState(null);
-  const [loadingMatch, setLoadingMatch] = useState(false);
-  const [hasApplied, setHasApplied] = useState(false);
-  const [isApplying, setIsApplying] = useState(false);
+  // Coverage comes with the job response: one contract, no extra AI call.
+  const [match, setMatch] = useState(null);
+  // This candidate's own application for this job, if any.
+  const [application, setApplication] = useState(null);
+  const [applyOpen, setApplyOpen] = useState(false);
   // Saved-job toggle (Part C Phase 9): server is the source of truth via GET /job/saved.
   const [isSaved, setIsSaved] = useState(false);
   const [saveLoading, setSaveLoading] = useState(false);
@@ -41,6 +177,8 @@ const JobDetails = () => {
   // F7 affordances: share link + related roles (presentation only, no new API).
   const [copied, setCopied] = useState(false);
   const [similarJobs, setSimilarJobs] = useState([]);
+  // A withdrawn application must be visible, not silently hidden.
+
   const navigateTo = useNavigate();
 
   const { isAuthorized, user } = useContext(Context);
@@ -48,9 +186,13 @@ const JobDetails = () => {
   const { add: addRecentlyViewed } = useRecentlyViewed();
   // A job is closed when it is marked closed, expired, or past its deadline.
   const isClosed =
+    job.isAcceptingApplications === false ||
     job.expired ||
     job.status === "Closed" ||
     Boolean(job.deadline && new Date(job.deadline) < new Date());
+
+  const hasApplied = Boolean(application && application.status !== "Withdrawn");
+  const hasWithdrawn = application?.status === "Withdrawn";
 
   const scrollToInterviewPrep = () => {
     document.getElementById("interview-prep")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -69,6 +211,7 @@ const JobDetails = () => {
       .get(`/job/${id}`)
       .then((res) => {
         setJob(res.data.job);
+        setMatch(res.data.job.match || null);
         addRecentlyViewed(res.data.job);
         // Related roles reuse the existing list endpoint; a failure just hides
         // the row instead of breaking the page.
@@ -83,10 +226,6 @@ const JobDetails = () => {
             setSimilarJobs(related.slice(0, 3));
           })
           .catch(() => {});
-        // Automatically check match if user is a Job Seeker and has a resume
-        if (user?.role === "Job Seeker" && user?.resumeText) {
-          checkMatch(res.data.job._id);
-        }
       })
       .catch((error) => {
         navigateTo("/notfound");
@@ -99,10 +238,10 @@ const JobDetails = () => {
         .then((res) => {
           // jobId is a populated object normally, but it can be null when the
           // employer has deleted the job — that must not crash the page.
-          const applied = (res.data.applications || []).some(
+          const mine = (res.data.applications || []).find(
             (app) => app.jobId?._id === id || app.jobId === id
           );
-          setHasApplied(applied);
+          setApplication(mine || null);
         })
         .catch(() => {});
 
@@ -116,25 +255,6 @@ const JobDetails = () => {
     }
   }, [id, navigateTo, user]);
 
-  const checkMatch = async (jobId) => {
-    setLoadingMatch(true);
-    try {
-      const res = await api.post("/ai/match-job", { jobId });
-      setAiMatch(res.data.matchData);
-    } catch (error) {
-      console.error("AI Match failed", error);
-    } finally {
-      setLoadingMatch(false);
-    }
-  };
-
-  const manuallyCheckMatch = () => {
-    if (!user?.resumeText) {
-      toast.error("Please upload your resume in the Dashboard first to get an AI Match score.");
-      return;
-    }
-    checkMatch(job._id);
-  };
 
   const toggleSave = async () => {
     if (!isAuthorized) {
@@ -194,31 +314,36 @@ const JobDetails = () => {
     }
   };
 
-  const handleApply = async () => {
+  // Interview actions change the record on the server; this reloads just this
+  // application so the page shows the confirmed time.
+  const refreshApplication = () => {
+    if (user?.role !== "Job Seeker") return;
+    api
+      .get("/application/jobseeker/getall")
+      .then((res) => {
+        const mine = (res.data.applications || []).find(
+          (app) => app.jobId?._id === id || app.jobId === id
+        );
+        setApplication(mine || null);
+      })
+      .catch(() => {});
+  };
+
+  const openApply = () => {
     if (!isAuthorized) {
-      navigateTo("/login");
+      navigateTo("/login", { state: { from: `/job/${id}` } });
       return;
     }
     if (isClosed) {
       toast.error("This job is closed and no longer accepts applications.");
       return;
     }
-    if (!user?.resumeText) {
-      toast.error("Please upload your resume in the Dashboard before applying.");
+    if (!user?.resume?.url) {
+      toast.error("Upload a PDF résumé on your dashboard before applying.");
+      navigateTo("/candidate/dashboard");
       return;
     }
-    
-    setIsApplying(true);
-    try {
-      const { data } = await api.post("/application/post", { jobId: job._id });
-      toast.success(data.message || "Application submitted successfully!");
-      setHasApplied(true);
-    } catch (error) {
-      const errorMessage = error.response?.data?.message || "Something went wrong. Please try again later.";
-      toast.error(errorMessage);
-    } finally {
-      setIsApplying(false);
-    }
+    setApplyOpen(true);
   };
 
   const copyLink = async () => {
@@ -297,17 +422,22 @@ const JobDetails = () => {
               </div>
 
               <div className="sm:col-span-2">
-                <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 flex items-center"><DollarSign size={16} className="mr-1" /> Salary</dt>
-                <dd className="mt-1 text-base text-gray-900 dark:text-white">
-                  {job.fixedSalary ? (
-                    <span>${job.fixedSalary}</span>
-                  ) : (
-                    <span>
-                      ${job.salaryFrom} - ${job.salaryTo}
-                    </span>
-                  )}
-                </dd>
+                <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 flex items-center"><Banknote size={16} className="mr-1" /> Salary</dt>
+                <dd className="mt-1 text-base text-gray-900 dark:text-white">{formatSalary(job)}</dd>
               </div>
+
+              {job.companyName && (
+                <div className="sm:col-span-1">
+                  <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Company</dt>
+                  <dd className="mt-1 text-base text-gray-900 dark:text-white">{job.companyName}</dd>
+                </div>
+              )}
+              {job.workMode && (
+                <div className="sm:col-span-1">
+                  <dt className="text-sm font-medium text-gray-500 dark:text-gray-400">Work mode</dt>
+                  <dd className="mt-1 text-base text-gray-900 dark:text-white">{job.workMode}</dd>
+                </div>
+              )}
 
               <div className="sm:col-span-2">
                 <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-2">Required Skills</dt>
@@ -335,7 +465,7 @@ const JobDetails = () => {
                     <div>
                       <dt className="text-sm font-medium text-gray-500 dark:text-gray-400 flex items-center"><CalendarClock size={16} className="mr-1" /> Application Deadline</dt>
                       <dd className="mt-1 text-sm text-gray-900 dark:text-white">
-                        {new Date(job.deadline).toLocaleDateString()}
+                        {formatDeadline(job.deadline)}
                         {(() => {
                           const daysLeft = Math.ceil((new Date(job.deadline) - Date.now()) / 86400000);
                           if (daysLeft < 0) return <span className="ml-2 font-semibold text-red-500">Closed</span>;
@@ -366,23 +496,23 @@ const JobDetails = () => {
                     {isSaved ? <BookmarkCheck size={18} className="mr-2" /> : <Bookmark size={18} className="mr-2" />}
                     {saveLoading ? "Saving..." : isSaved ? "Saved" : "Save Job"}
                   </button>
-                  <button 
-                    onClick={handleApply}
-                    disabled={hasApplied || isApplying || isClosed}
-                    className={`inline-flex items-center px-8 py-4 border border-transparent text-lg font-bold rounded-lg shadow-sm text-white focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors
+                                    <button
+                    onClick={openApply}
+                    disabled={hasApplied || isClosed}
+                    className={`inline-flex items-center px-8 py-4 border border-transparent text-lg font-bold rounded-lg shadow-sm text-white focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 transition-colors
                       ${hasApplied || isClosed
                         ? 'bg-gray-400 dark:bg-gray-600 cursor-not-allowed' 
-                        : 'bg-blue-600 hover:bg-blue-700 focus:ring-blue-500'}`}
+                        : 'bg-blue-600 hover:bg-blue-700 focus-visible:ring-blue-500'}`}
                   >
-                    {isApplying
-                      ? "Applying..."
-                      : hasApplied
-                        ? "Already Applied"
-                        : isClosed
-                          ? "No longer accepting applications"
-                          : !isAuthorized
-                            ? "Sign in to apply"
-                            : "Apply Now"}
+                    {hasApplied
+                      ? `Applied · ${application.status}`
+                      : isClosed
+                        ? "No longer accepting applications"
+                        : !isAuthorized
+                          ? "Sign in to apply"
+                          : hasWithdrawn
+                            ? "Withdrawn"
+                            : "Apply now"}
                   </button>
                 </>
               )}
@@ -419,9 +549,7 @@ const JobDetails = () => {
             <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl border border-gray-100 dark:border-gray-700">
               <div className="p-6">
                 <p className="text-sm font-medium text-gray-500 dark:text-gray-400">Salary</p>
-                <p className="mt-1 text-2xl font-extrabold text-gray-900 dark:text-white">
-                  {job.fixedSalary ? `$${job.fixedSalary}` : job.salaryFrom ? `$${job.salaryFrom} - $${job.salaryTo}` : "Not disclosed"}
-                </p>
+                <p className="mt-1 text-lg font-extrabold text-gray-900 dark:text-white">{formatSalary(job)}</p>
                 <dl className="mt-5 space-y-3 text-sm">
                   <div className="flex items-start">
                     <Briefcase size={15} className="mr-2 mt-0.5 shrink-0 text-gray-400" />
@@ -441,15 +569,15 @@ const JobDetails = () => {
                   )}
                 </dl>
                 <button
-                  onClick={handleApply}
-                  disabled={hasApplied || isApplying || isClosed}
-                  className={`mt-6 w-full inline-flex justify-center items-center px-4 py-3 rounded-lg text-sm font-bold text-white shadow-sm focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors ${
+                  onClick={openApply}
+                  disabled={hasApplied || isClosed}
+                  className={`mt-6 w-full inline-flex justify-center items-center px-4 py-3 rounded-lg text-sm font-bold text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 transition-colors ${
                     hasApplied || isClosed
                       ? "bg-gray-400 dark:bg-gray-600 cursor-not-allowed"
-                      : "bg-blue-600 hover:bg-blue-700 focus:ring-blue-500"
+                      : "bg-blue-600 hover:bg-blue-700 focus-visible:ring-blue-500"
                   }`}
                 >
-                  {isApplying ? "Applying..." : hasApplied ? "Already Applied" : isClosed ? "Closed" : "Apply Now"}
+                  {hasApplied ? `Applied · ${application.status}` : isClosed ? "Closed" : !isAuthorized ? "Sign in to apply" : "Apply now"}
                 </button>
                 <Link
                   to="/job/saved"
@@ -471,127 +599,44 @@ const JobDetails = () => {
             </div>
 
             <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl overflow-hidden border border-gray-100 dark:border-gray-700">
-              <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-emerald-50 to-green-50 dark:from-emerald-900/20 dark:to-green-900/20">
+              <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-700">
                 <h3 className="text-lg font-bold text-gray-900 dark:text-white flex items-center">
-                  <Sparkles className="mr-2 text-green-600 dark:text-green-400" size={20} /> Your AI Match
+                  <Sparkles className="mr-2 text-blue-600 dark:text-blue-400" size={20} /> Skill coverage
                 </h3>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
+                  Required skills checked against your résumé. No percentage when nothing is listed.
+                </p>
               </div>
-              
               <div className="p-6">
-                {loadingMatch ? (
-                  <div className="flex flex-col items-center justify-center py-8 text-center">
-                    <RefreshCw className="animate-spin h-8 w-8 text-green-500 mb-4" />
-                    <p className="text-sm font-medium text-gray-900 dark:text-white mb-2">Analyzing match potential...</p>
-                    <p className="text-xs text-gray-500 dark:text-gray-400">Groq is comparing your skills to the job description.</p>
-                  </div>
-                ) : aiMatch ? (
-                  <div>
-                    <div className="flex flex-col items-center justify-center mb-6">
-                      <div className="relative inline-flex items-center justify-center">
-                        <svg className="w-32 h-32 transform -rotate-90">
-                          <circle cx="64" cy="64" r="56" stroke="currentColor" strokeWidth="12" fill="transparent" className="text-gray-200 dark:text-gray-700" />
-                          <motion.circle 
-                            cx="64" cy="64" r="56" 
-                            stroke="currentColor" 
-                            strokeWidth="12" 
-                            fill="transparent" 
-                            strokeDasharray="351.858" 
-                            initial={{ strokeDashoffset: 351.858 }}
-                            animate={{ strokeDashoffset: 351.858 - (351.858 * (aiMatch.matchScore || aiMatch.score || 0)) / 100 }}
-                            transition={{ duration: 1.5, ease: "easeOut" }}
-                            className={
-                              (aiMatch.matchScore || aiMatch.score || 0) >= 80 ? "text-green-500" :
-                              (aiMatch.matchScore || aiMatch.score || 0) >= 60 ? "text-yellow-500" : "text-red-500"
-                            } 
-                          />
-                        </svg>
-                        <span className="absolute text-3xl font-extrabold text-gray-900 dark:text-white">
-                          <Counter to={aiMatch.matchScore || aiMatch.score || 0} />%
-                        </span>
-                      </div>
-                      <p className="mt-2 font-bold text-gray-800 dark:text-gray-200">
-                        {(aiMatch.matchScore || aiMatch.score || 0) >= 80 ? "Excellent Match" :
-                         (aiMatch.matchScore || aiMatch.score || 0) >= 60 ? "Good Match" : "Fair Match"}
-                      </p>
-                    </div>
-
-                    <div className="space-y-4 border-t border-gray-100 dark:border-gray-700 pt-4">
-                      <div>
-                        <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Matching Skills</h4>
-                        {aiMatch.matchingSkills?.length > 0 ? (
-                          <ul className="space-y-1">
-                            {aiMatch.matchingSkills.map((skill, i) => (
-                              <li key={i} className="flex items-center text-sm text-gray-600 dark:text-gray-300">
-                                <CheckCircle className="text-green-500 mr-2 shrink-0" size={16} />
-                                {skill}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-sm text-gray-500 dark:text-gray-400">None detected</p>
-                        )}
-                      </div>
-
-                      <div className="pt-2">
-                        <h4 className="text-sm font-bold text-gray-900 dark:text-white mb-2">Missing Skills</h4>
-                        {aiMatch.missingSkills?.length > 0 ? (
-                          <ul className="space-y-1">
-                            {aiMatch.missingSkills.map((skill, i) => (
-                              <li key={i} className="flex items-center text-sm text-gray-600 dark:text-gray-300">
-                                <XCircle className="text-red-400 mr-2 shrink-0" size={16} />
-                                {skill}
-                              </li>
-                            ))}
-                          </ul>
-                        ) : (
-                          <p className="text-sm text-green-600 dark:text-green-400 flex items-center">
-                            <CheckCircle size={16} className="mr-1"/> You meet all requirements!
-                          </p>
-                        )}
-                      </div>
-                      
-                      {aiMatch.explanation && (
-                        <div className="pt-4 mt-4 border-t border-gray-100 dark:border-gray-700 text-sm text-gray-600 dark:text-gray-400 italic">
-                          "{aiMatch.explanation}"
-                        </div>
-                      )}
-                    </div>
-
-                    {/* AI Interview Prep Link CTA */}
-                    {aiMatch.missingSkills?.length > 0 && (
-                      <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-700">
-                        <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-4 border border-blue-100 dark:border-blue-800">
-                          <h4 className="text-sm font-bold text-blue-900 dark:text-blue-300 flex items-center mb-2">
-                            <Lightbulb size={16} className="mr-1" /> AI Interview Prep
-                          </h4>
-                          <p className="text-xs text-blue-800 dark:text-blue-400 mb-3">
-                            You're missing some skills. Our AI suggests preparing to answer how you plan to learn <strong>{aiMatch.missingSkills[0]}</strong>.
-                          </p>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              scrollToInterviewPrep();
-                              if (!questions?.length && !loadingQuestions) generateQuestions();
-                            }}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 transition-colors"
-                          >
-                            <Sparkles size={13} /> Practice interview questions
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div className="text-center py-6">
-                    <AlertCircle className="mx-auto h-12 w-12 text-gray-400 dark:text-gray-500 mb-3" />
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">See how well your resume matches this specific role before applying.</p>
-                    <button 
-                      onClick={manuallyCheckMatch}
-                      className="w-full inline-flex justify-center items-center px-4 py-2 border border-transparent rounded-lg shadow-sm text-sm font-medium text-white bg-green-600 hover:bg-green-700 focus:outline-none transition-colors"
-                    >
-                      Check My Match
-                    </button>
-                  </div>
+                <MatchMeter
+                  match={match}
+                  onMissingSkill={() => {
+                    scrollToInterviewPrep();
+                    if (!questions?.length && !loadingQuestions) generateQuestions();
+                  }}
+                />
+                {!user?.resume?.url && (
+                  <Link
+                    to="/candidate/dashboard"
+                    className="mt-4 inline-flex w-full items-center justify-center rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-bold text-white transition-colors hover:bg-blue-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                  >
+                    Upload a résumé
+                  </Link>
+                )}
+                {hasWithdrawn && (
+                  <p className="mt-4 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-gray-300">
+                    You withdrew this application
+                    {application.withdrawnAt ? ` on ${formatDate(application.withdrawnAt)}` : ""}. One
+                    application per job, so it cannot be sent again.
+                  </p>
+                )}
+                {hasApplied && application?.jobId?._id && (
+                  <Link
+                    to={`/applications/me?jobId=${application.jobId._id}`}
+                    className="mt-4 inline-flex w-full items-center justify-center rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-semibold text-gray-800 transition-colors hover:bg-gray-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100 dark:hover:bg-gray-700"
+                  >
+                    View your application
+                  </Link>
                 )}
               </div>
             </div>
@@ -681,6 +726,22 @@ const JobDetails = () => {
                 </h3>
               </div>
               <div className="p-6">
+                {application?.interview && application.interview.status !== "Cancelled" && (
+                  <div className="mb-5">
+                    <p className="mb-2 text-xs font-bold uppercase tracking-wide text-[var(--cb-text-muted)]">
+                      Your scheduled interview
+                    </p>
+                    <InterviewCard
+                      interview={application.interview}
+                      role="candidate"
+                      jobId={job._id}
+                      onRefresh={refreshApplication}
+                    />
+                    <p className="mt-2 text-xs text-[var(--cb-text-muted)]">
+                      The questions below are for your own preparation. Nobody else sees them.
+                    </p>
+                  </div>
+                )}
                 {loadingQuestions ? (
                   <div className="flex flex-col items-center justify-center py-6 text-center">
                     <RefreshCw className="animate-spin h-7 w-7 text-sky-500 mb-3" />
@@ -747,14 +808,22 @@ const JobDetails = () => {
                 className="group bg-white dark:bg-gray-800 rounded-xl border border-gray-100 dark:border-gray-700 shadow-sm hover:shadow-md hover:border-blue-200 dark:hover:border-blue-800 p-5 transition-all"
               >
                 <p className="text-sm font-bold text-gray-900 dark:text-white group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors line-clamp-2">{related.title}</p>
-                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{related.city}{related.country ? `, ${related.country}` : ""}</p>
-                <p className="mt-3 text-xs font-medium text-gray-700 dark:text-gray-300">
-                  {related.fixedSalary ? `$${related.fixedSalary}` : related.salaryFrom ? `$${related.salaryFrom} - $${related.salaryTo}` : "Salary not disclosed"}
-                </p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{[related.city, related.country].filter(Boolean).join(", ")}</p>
+                <p className="mt-3 text-xs font-medium text-gray-700 dark:text-gray-300">{formatSalary(related)}</p>
               </Link>
             ))}
           </div>
         </div>
+      )}
+
+      {applyOpen && (
+        <ApplyDialog
+          open={applyOpen}
+          onClose={() => setApplyOpen(false)}
+          job={job}
+          user={user}
+          onSubmitted={(submitted) => setApplication(submitted || { status: "Applied" })}
+        />
       )}
     </section>
   );

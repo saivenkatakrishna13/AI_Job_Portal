@@ -14,8 +14,9 @@ import { isAuthenticated, optionalAuth } from "../middlewares/auth.js";
 
 const router = express.Router();
 
-// Browsing is public. Drafts stay hidden inside the controller.
-router.get("/getall", getAllJobs);
+// Browsing is public. optionalAuth lets a signed-in candidate receive the
+// same skill-coverage contract used everywhere else. Drafts stay hidden.
+router.get("/getall", optionalAuth, getAllJobs);
 router.post("/post", isAuthenticated, postJob);
 router.get("/getmyjobs", isAuthenticated, getMyJobs);
 router.put("/update/:id", isAuthenticated, updateJob);

@@ -7,13 +7,11 @@ import Skeleton from "../ui/Skeleton";
 import EmptyState from "../ui/EmptyState";
 import { MapPin, CalendarDays, ArrowRight, RefreshCw } from "lucide-react";
 
-export const salaryLabel = (job) => {
-  if (job.fixedSalary) return `₹${Number(job.fixedSalary).toLocaleString("en-IN")}`;
-  if (job.salaryFrom && job.salaryTo) {
-    return `₹${Number(job.salaryFrom).toLocaleString("en-IN")} – ₹${Number(job.salaryTo).toLocaleString("en-IN")}`;
-  }
-  return "Not disclosed";
-};
+import { formatSalary } from "../../utils/format";
+
+// The same formatter as search, details and the employer views. A legacy job
+// with no currency is labelled as such instead of being shown in rupees.
+export const salaryLabel = (job) => formatSalary(job);
 
 const postedLabel = (iso) => {
   if (!iso) return "";
@@ -41,9 +39,9 @@ const JobCard = ({ job }) => (
     </div>
     <p className="mb-3 flex items-center gap-1.5 text-sm text-[var(--cb-text-muted)]">
       <MapPin size={14} aria-hidden="true" />
-      {job.city}, {job.country} · {job.category}
+      {[job.city, job.country].filter(Boolean).join(", ")} · {job.category}
     </p>
-    <p className="mb-4 text-sm font-semibold text-[var(--cb-success)]">{salaryLabel(job)}</p>
+    <p className="mb-4 text-sm font-semibold text-[var(--cb-text)]">{salaryLabel(job)}</p>
     <div className="mt-auto flex items-center justify-between text-sm">
       <span className="flex items-center gap-1.5 text-[var(--cb-text-faint)]">
         <CalendarDays size={14} aria-hidden="true" />

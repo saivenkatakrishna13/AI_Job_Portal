@@ -6,6 +6,7 @@ import applicationRouter from "./routes/applicationRoutes.js";
 import aiRouter from "./routes/aiRoutes.js";
 import analyticsRouter from "./routes/analyticsRoutes.js";
 import notificationRouter from "./routes/notificationRoutes.js";
+import interviewRouter from "./routes/interviewRoutes.js";
 import { config } from "dotenv";
 import { fileURLToPath } from "url";
 import path from "path";
@@ -139,6 +140,7 @@ app.use("/api/v1/application", applicationRouter);
 app.use("/api/v1/ai", aiRouter);
 app.use("/api/v1/analytics", analyticsRouter);
 app.use("/api/v1/notifications", notificationRouter);
+app.use("/api/v1/interview", interviewRouter);
 
 // Health/readiness endpoint for deployment checks (Part A #20).
 // Served at BOTH /health (what Render's health check expects) and the versioned

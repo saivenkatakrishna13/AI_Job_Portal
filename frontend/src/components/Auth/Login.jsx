@@ -142,10 +142,10 @@ const Login = () => {
           className="w-full lg:w-1/2 px-6 py-10 sm:px-12 sm:py-12 flex flex-col justify-center"
         >
           <motion.div variants={fadeIn("down")} className="text-center mb-8">
-            <h2 className="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight mb-2">
+            <h2 className="text-3xl font-extrabold text-[var(--cb-text)] tracking-tight mb-2">
               Welcome Back
             </h2>
-            <p className="text-gray-500 dark:text-gray-400 text-sm">
+            <p className="text-[var(--cb-text-muted)] text-sm">
               Log in to continue to CareerBridge
             </p>
           </motion.div>
@@ -153,13 +153,13 @@ const Login = () => {
           <form className="space-y-5" onSubmit={handleLogin} noValidate>
             {/* Role: segmented control — the choice is visible at a glance */}
             <motion.div variants={fadeIn("right")}>
-              <span className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              <span className="block text-sm font-medium text-[var(--cb-text)] mb-2">
                 Login as
               </span>
               <div
                 role="group"
                 aria-label="Choose account type"
-                className="grid grid-cols-2 gap-1.5 p-1.5 rounded-xl bg-gray-100 dark:bg-gray-700/50 border border-gray-200 dark:border-gray-600"
+                className="grid grid-cols-2 gap-1.5 p-1.5 rounded-xl bg-[var(--cb-surface-sunken)] border border-[var(--cb-border)]"
               >
                 {ROLE_OPTIONS.map((option) => (
                   <button
@@ -170,10 +170,10 @@ const Login = () => {
                       setRole(option.value);
                       setFieldError("role", option.value);
                     }}
-                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 ${
+                    className={`px-2 py-2.5 rounded-lg text-xs sm:text-sm font-semibold transition-all duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)] ${
                       role === option.value
-                        ? "bg-blue-600 text-white shadow"
-                        : "text-gray-600 dark:text-gray-300 hover:bg-white dark:hover:bg-gray-600"
+                        ? "bg-[var(--cb-brand-500)] text-white shadow"
+                        : "text-[var(--cb-text-muted)] hover:bg-[var(--cb-surface)] dark:hover:bg-gray-600"
                     }`}
                   >
                     {option.label}
@@ -204,10 +204,10 @@ const Login = () => {
                   onFocus={() => setEmailFocused(true)}
                   aria-invalid={Boolean(errors.email)}
                   aria-label="Email address"
-                  className={`peer block w-full rounded-lg border bg-gray-50 dark:bg-gray-700 pl-11 pr-4 pt-6 pb-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200 ${
+                  className={`peer block w-full rounded-lg border bg-[var(--cb-surface-sunken)] pl-11 pr-4 pt-6 pb-2 text-sm text-[var(--cb-text)] focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200 ${
                     errors.email
                       ? "border-red-400 focus:ring-red-400"
-                      : "border-gray-300 dark:border-gray-600 focus:ring-blue-500 hover:border-blue-400"
+                      : "border-[var(--cb-border)] focus:ring-[var(--cb-brand-500)] hover:border-blue-400"
                   }`}
                 />
                 <label
@@ -218,14 +218,14 @@ const Login = () => {
                       : "top-4 text-sm"
                   } ${
                     emailFocused
-                      ? "text-blue-600 dark:text-blue-400 font-medium"
-                      : "text-gray-400 dark:text-gray-500"
+                      ? "text-[var(--cb-brand-500)] font-medium"
+                      : "text-[var(--cb-text-faint)]"
                   }`}
                 >
                   Email address
                 </label>
                 <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                  <MdOutlineMailOutline className="text-gray-400 dark:text-gray-500 text-xl" />
+                  <MdOutlineMailOutline className="text-[var(--cb-text-faint)] text-xl" />
                 </div>
               </div>
               {errors.email && (
@@ -252,10 +252,10 @@ const Login = () => {
                   onFocus={() => setPasswordFocused(true)}
                   aria-invalid={Boolean(errors.password)}
                   aria-label="Password"
-                  className={`peer block w-full rounded-lg border bg-gray-50 dark:bg-gray-700 pl-4 pr-11 pt-6 pb-2 text-sm text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200 ${
+                  className={`peer block w-full rounded-lg border bg-[var(--cb-surface-sunken)] pl-4 pr-11 pt-6 pb-2 text-sm text-[var(--cb-text)] focus:outline-none focus:ring-2 focus:border-transparent transition-all duration-200 ${
                     errors.password
                       ? "border-red-400 focus:ring-red-400"
-                      : "border-gray-300 dark:border-gray-600 focus:ring-blue-500 hover:border-blue-400"
+                      : "border-[var(--cb-border)] focus:ring-[var(--cb-brand-500)] hover:border-blue-400"
                   }`}
                 />
                 <label
@@ -266,8 +266,8 @@ const Login = () => {
                       : "top-4 text-sm"
                   } ${
                     passwordFocused
-                      ? "text-blue-600 dark:text-blue-400 font-medium"
-                      : "text-gray-400 dark:text-gray-500"
+                      ? "text-[var(--cb-brand-500)] font-medium"
+                      : "text-[var(--cb-text-faint)]"
                   }`}
                 >
                   Password
@@ -308,7 +308,7 @@ const Login = () => {
               whileTap={{ scale: 0.98 }}
               type="submit"
               disabled={loading}
-              className="mt-2 w-full flex justify-center py-3.5 px-4 border border-transparent rounded-lg shadow-sm text-base font-bold text-white bg-blue-600 hover:bg-blue-700 dark:bg-blue-500 dark:hover:bg-blue-600 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition-all duration-200 disabled:opacity-70 disabled:cursor-not-allowed"
+              className="mt-2 w-full flex justify-center py-3.5 px-4 border border-transparent rounded-lg shadow-sm text-base font-bold text-white bg-[var(--cb-brand-500)] hover:bg-[var(--cb-brand-600)] focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[var(--cb-brand-500)] transition-all duration-200 disabled:opacity-70 disabled:cursor-not-allowed"
             >
               {loading ? (
                 <div className="flex items-center">
@@ -321,9 +321,9 @@ const Login = () => {
               ) : "Login"}
             </motion.button>
 
-            <motion.p variants={fadeIn("up")} className="text-center text-sm text-gray-600 dark:text-gray-400 mt-6">
+            <motion.p variants={fadeIn("up")} className="text-center text-sm text-[var(--cb-text-muted)] mt-6">
               Don't have an account?{" "}
-              <Link to={"/register"} className="font-medium text-blue-600 dark:text-blue-400 hover:text-blue-500 dark:hover:text-blue-300 transition-colors">
+              <Link to={"/register"} className="font-medium text-[var(--cb-brand-500)] hover:text-blue-500 dark:hover:text-blue-300 transition-colors">
                 Register Now
               </Link>
             </motion.p>

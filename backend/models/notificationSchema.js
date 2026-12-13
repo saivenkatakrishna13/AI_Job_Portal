@@ -10,7 +10,7 @@ const notificationSchema = new mongoose.Schema(
     },
     type: {
       type: String,
-      enum: ["new-applicant", "status-changed"],
+      enum: ["new-applicant", "status-changed", "interview"],
       required: true,
     },
     message: {

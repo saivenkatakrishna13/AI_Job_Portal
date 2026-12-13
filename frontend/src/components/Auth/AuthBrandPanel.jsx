@@ -28,8 +28,8 @@ const AuthBrandPanel = ({
       aria-hidden="true"
     >
       {/* soft decorative glows */}
-      <div className="absolute -top-16 -left-16 h-64 w-64 rounded-full bg-white/10 blur-2xl" />
-      <div className="absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-white/10 blur-3xl" />
+      <div className="absolute -top-16 -left-16 h-64 w-64 rounded-full bg-[var(--cb-surface)]/10 blur-2xl" />
+      <div className="absolute -bottom-20 -right-10 h-72 w-72 rounded-full bg-[var(--cb-surface)]/10 blur-3xl" />
 
       <div className="relative z-10 flex h-full flex-col justify-center p-12">
         <p className="text-xs font-bold uppercase tracking-[0.3em] text-white/70">
@@ -56,7 +56,7 @@ const AuthBrandPanel = ({
             <span
               key={line}
               className={`h-1.5 rounded-full transition-all duration-300 ${
-                i === index ? "w-7 bg-white" : "w-3 bg-white/40"
+                i === index ? "w-7 bg-[var(--cb-surface)]" : "w-3 bg-[var(--cb-surface)]/40"
               }`}
             />
           ))}
