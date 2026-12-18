@@ -1,5 +1,6 @@
 import axios from 'axios';
 import toast from 'react-hot-toast';
+import { trackRequest, finishRequest } from './serverWait';
 
 // The API is called on the SAME ORIGIN by default: `/api/v1`.
 //
@@ -57,10 +58,9 @@ const api = axios.create({
 // ---- Render free-tier cold starts -------------------------------------------
 // The instance sleeps after ~15 min of inactivity and the first request can
 // take 30–60s (or fail while the container boots). Idempotent requests are
-// retried with backoff and the user sees one "waking up" toast instead of an
-// error page.
+// retried with backoff. The timer starts before the first response.
 const RETRY_DELAYS_MS = [2000, 4000, 8000, 12000, 15000];
-let wakeupToastVisible = false;
+api.interceptors.request.use(trackRequest);
 
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -91,43 +91,39 @@ api.interceptors.response.use(
       notifySessionExpired();
     }
 
-    if (config && isIdempotent(config) && isTransient(error)) {
+    if (!axios.isCancel(error) && config && isIdempotent(config) && isTransient(error)) {
       for (let attempt = config.__retryCount || 0; attempt < RETRY_DELAYS_MS.length; attempt += 1) {
         config.__retryCount = attempt + 1;
-        if (!wakeupToastVisible) {
-          wakeupToastVisible = true;
-          toast.loading('Waking up the server — this can take a few seconds…', {
-            id: 'api-wakeup',
-          });
-        }
         await wait(RETRY_DELAYS_MS[attempt]);
         try {
           // Plain axios on the already-resolved config so this does not
           // re-enter the interceptor for every retry.
-          const response = await axios.request(config);
-          if (wakeupToastVisible) {
-            toast.success('Connected.', { id: 'api-wakeup' });
-            wakeupToastVisible = false;
-          }
-          return response;
+          return await axios.request(config);
         } catch (retryError) {
           currentError = retryError;
-          if (!isTransient(retryError)) break;
+          if (axios.isCancel(retryError) || !isTransient(retryError)) break;
         }
       }
     }
 
-    if (!currentError.response) {
-      if (!wakeupToastVisible) {
-        toast.error('Network error — the server may be waking up. Please try again.');
-      } else {
-        toast.error('Still starting up. Please try again in a moment.', {
-          id: 'api-wakeup',
-        });
-        wakeupToastVisible = false;
-      }
+    if (!currentError.response && !axios.isCancel(currentError)) {
+      toast.error('Unable to connect. Check your connection and try again.', {
+        id: 'api-network-error',
+      });
     }
     return Promise.reject(currentError);
+  }
+);
+
+// Finalize only after the retry interceptor has resolved or exhausted its attempts.
+api.interceptors.response.use(
+  (response) => {
+    finishRequest(response.config);
+    return response;
+  },
+  (error) => {
+    finishRequest(error.config);
+    return Promise.reject(error);
   }
 );
 

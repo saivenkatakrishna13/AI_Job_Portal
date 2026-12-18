@@ -5,6 +5,7 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigate } from "react-ro
 import { Toaster, toast } from "react-hot-toast";
 import { motion, useReducedMotion } from "framer-motion";
 import api, { onSessionExpired } from "./utils/api";
+import ServerWait from "./components/Layout/ServerWait";
 import Navbar from "./components/Layout/Navbar";
 import Footer from "./components/Layout/Footer";
 import GreetingBanner from "./components/Layout/GreetingBanner";
@@ -131,6 +132,7 @@ const App = () => {
       <ScrollToTop />
       <RouteTitle />
       <SessionWatcher />
+      <ServerWait />
       <Navbar />
       <GreetingBanner />
       <Suspense fallback={<PageSpinner />}>
