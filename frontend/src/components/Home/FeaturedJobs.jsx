@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Context } from "../../main";
 import { motion, useReducedMotion } from "framer-motion";
@@ -82,7 +82,7 @@ const FeaturedJobs = () => {
   }, []);
 
   return (
-    <section aria-labelledby="featured-jobs-heading" className="border-t border-[var(--cb-border)] bg-[var(--cb-surface)] py-20">
+    <section id="latest-jobs" tabIndex={-1} aria-labelledby="featured-jobs-heading" className="border-t border-[var(--cb-border)] bg-[var(--cb-surface)] py-12">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <motion.div
           initial={reduced ? false : { opacity: 0, y: 12 }}
@@ -94,7 +94,7 @@ const FeaturedJobs = () => {
             Latest jobs
           </h2>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-[var(--cb-text-muted)]">
-            Fresh openings posted by employers on CareerBridge, updated live.
+            Explore recent openings from employers on CareerBridge.
           </p>
         </motion.div>
 
@@ -147,7 +147,7 @@ const FeaturedJobs = () => {
 
         {state === "ready" && jobs.length > 0 && (
           <>
-            <div className="mt-12 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            <div className={`mt-8 grid gap-6 ${jobs.length === 1 ? "mx-auto max-w-2xl" : jobs.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 lg:grid-cols-3"}`}>
               {jobs.map((job, index) => (
                 <motion.div
                   key={job._id}

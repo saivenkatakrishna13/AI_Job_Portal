@@ -1,4 +1,6 @@
-import React, { useContext } from "react";
+import Lenis from "lenis";
+import "lenis/dist/lenis.css";
+import { useContext, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { Context } from "../../main";
 import HeroSection from "./HeroSection";
@@ -18,6 +20,29 @@ const Home = () => {
   const isEmployer = isAuthorized && user?.role === "Employer";
   const isCandidate = isAuthorized && user?.role === "Job Seeker";
   const hasResume = Boolean(user?.resume?.url);
+
+  useEffect(() => {
+    if (authLoading) return;
+    const desktop = window.matchMedia("(pointer: fine) and (prefers-reduced-motion: no-preference)");
+    let scroll;
+    const sync = () => {
+      scroll?.destroy();
+      scroll = desktop.matches ? new Lenis({
+        autoRaf: true,
+        lerp: 0.16,
+        anchors: true,
+        allowNestedScroll: true,
+        prevent: node => node.closest?.("header, [role=dialog], select, textarea") ||
+          document.body.style.overflow === "hidden",
+      }) : null;
+    };
+    sync();
+    desktop.addEventListener("change", sync);
+    return () => {
+      desktop.removeEventListener("change", sync);
+      scroll?.destroy();
+    };
+  }, [authLoading]);
 
   if (authLoading) {
     return (

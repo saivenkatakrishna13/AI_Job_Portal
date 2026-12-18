@@ -220,7 +220,7 @@ const Navbar = () => {
           className="flex items-center gap-2 rounded-full p-1 pr-2 transition-colors hover:bg-[var(--cb-surface-muted)] focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--cb-brand-500)]"
         >
           <Avatar name={user?.name || user?.email || "User"} size="sm" />
-          <span className="hidden max-w-[9rem] truncate text-sm font-medium text-[var(--cb-text)] lg:block">
+          <span className="hidden max-w-[9rem] truncate text-sm font-medium text-[var(--cb-text)] xl:block">
             {user?.name || "Account"}
           </span>
         </button>
@@ -302,7 +302,7 @@ const Navbar = () => {
           </Link>
 
           {/* Desktop links */}
-          <div className="hidden items-center gap-6 md:flex">
+          <div className="hidden items-center gap-3 lg:flex xl:gap-6">
             {desktopLinks}
             <button
               type="button"
@@ -311,13 +311,13 @@ const Navbar = () => {
               aria-label="Open command palette"
             >
               <Search size={14} />
-              <span>Search</span>
-              <kbd className="rounded border border-[var(--cb-border)] px-1 text-[10px]">⌘K</kbd>
+              <span className="hidden xl:inline">Search</span>
+              <kbd className="hidden xl:inline rounded border border-[var(--cb-border)] px-1 text-[10px]">⌘K</kbd>
             </button>
           </div>
 
           {/* Right actions */}
-          <div className="hidden items-center gap-2.5 md:flex">
+          <div className="hidden items-center gap-2.5 lg:flex">
             {notificationsBell}
             <ThemeToggle />
             {isAuthorized ? (
@@ -349,7 +349,7 @@ const Navbar = () => {
           </div>
 
           {/* Mobile actions */}
-          <div className="flex items-center gap-2 md:hidden">
+          <div className="flex items-center gap-2 lg:hidden">
             {notificationsBell}
             <ThemeToggle />
             <button
@@ -369,7 +369,7 @@ const Navbar = () => {
         <motion.div
           initial={{ opacity: 0, height: 0 }}
           animate={{ opacity: 1, height: "auto" }}
-          className="overflow-hidden border-b border-[var(--cb-border)] bg-[var(--cb-surface)] md:hidden"
+          className="overflow-hidden border-b border-[var(--cb-border)] bg-[var(--cb-surface)] lg:hidden"
         >
           <div className="flex flex-col gap-1 px-3 py-3">
             <button

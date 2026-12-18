@@ -1,0 +1,63 @@
+.cb-landing {
+  color: var(--cb-text);
+  --ink: #3654c7;
+  --violet: #7739d7;
+  background-image: radial-gradient(ellipse at 76% 50%, #787fff20, transparent 44%);
+}
+.dark .cb-landing { --ink: #91b5ff; --violet: #c49aff; }
+.cb-flow-text {
+  background: linear-gradient(105deg, var(--ink), var(--violet), var(--ink)) 0 50% / 200% 100%;
+  background-clip: text;
+  color: transparent;
+}
+.cb-landing a { font-weight: 600; font-size: .9rem; }
+.cb-landing a:hover { text-decoration: underline; text-underline-offset: .25em; }
+.cb-link, .cb-primary { display: inline-flex; gap: .5rem; align-items: center; color: var(--ink); }
+.cb-jump { display: flex; width: fit-content; margin: 2rem auto 0; }
+.cb-primary { background: #365bd6; color: white; padding: .8rem 1.25rem; border-radius: .8rem; }
+.cb-wave {
+  position: absolute;
+  z-index: -1;
+  width: 155%;
+  max-width: none;
+  height: 115%;
+  opacity: .6;
+  mask-image: linear-gradient(90deg, transparent 6%, black 22%, black 78%, transparent);
+  pointer-events: none;
+}
+.cb-sample {
+  width: min(100%, 26rem);
+  padding: clamp(1.1rem, 2vw, 1.75rem);
+  border: 1px solid color-mix(in srgb, var(--ink) 24%, var(--cb-surface));
+  border-radius: 1.65rem;
+  background: linear-gradient(145deg, #7684ff15, transparent 52%), var(--cb-surface);
+  box-shadow: 0 25px 65px -24px #3a45aa59, 0 0 0 7px #859fff14;
+}
+.cb-skill {
+  display: inline-flex;
+  align-items: center;
+  gap: .32rem;
+  border: 1px dashed var(--cb-text-faint);
+  justify-content: center;
+  padding: .55rem .25rem;
+  border-radius: .7rem;
+  color: var(--cb-text-muted);
+  font-size: .8125rem;
+  font-weight: 600;
+}
+.cb-skill[aria-pressed="true"] {
+  color: var(--ink);
+  background: #647aff14;
+  border: 1px solid #647aff45;
+}
+.cb-skill:hover { border-color: var(--ink); }
+.cb-landing button { cursor: pointer; }
+#latest-jobs { scroll-margin-top: 4rem; }
+html.lenis { scroll-behavior: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  .cb-flow-text { animation: cb-flow 4s ease-in-out; }
+  .cb-meter { transition: stroke-dashoffset .5s var(--cb-ease-out); }
+  .homePage .cb-spotlight:focus-within { box-shadow: var(--cb-shadow-glow); }
+}
+@keyframes cb-flow { 50% { background-position: 100% 50%; } }
+@media (forced-colors: active) { .cb-flow-text { color: CanvasText; } }

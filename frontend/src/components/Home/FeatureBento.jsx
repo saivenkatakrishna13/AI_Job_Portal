@@ -1,4 +1,3 @@
-import React from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import {
   FileSearch,
@@ -16,37 +15,31 @@ const FEATURES = [
     icon: FileSearch,
     title: "Résumé score",
     body: "One PDF gives you a score and the skill list the AI reads from it.",
-    size: "sm:col-span-2",
   },
   {
     icon: Target,
     title: "Match for every job",
     body: "See how much of a role you already cover before you apply.",
-    size: "",
   },
   {
     icon: Sparkles,
     title: "Skill gap",
     body: "The exact skills to learn for the role you want, with a reason for each.",
-    size: "",
   },
   {
     icon: MessagesSquare,
     title: "Interview practice",
     body: "Practice questions built from the job and your own résumé.",
-    size: "sm:col-span-2",
   },
   {
     icon: Bookmark,
     title: "Saved jobs",
     body: "Keep roles and their closing dates in one list, across sessions.",
-    size: "sm:col-span-2",
   },
   {
     icon: KanbanSquare,
     title: "Application tracking",
     body: "Follow every application from applied to decision, with a status history.",
-    size: "sm:col-span-2",
   },
 ];
 
@@ -66,10 +59,10 @@ const FeatureBento = () => {
           className="max-w-2xl"
         >
           <p className="text-sm font-semibold uppercase tracking-wide text-[var(--cb-accent-500)]">
-            Built into the product
+            CareerBridge tools
           </p>
           <h2 id="features-heading" className="mt-2 text-3xl font-bold tracking-tight text-[var(--cb-text)] sm:text-4xl">
-            Everything on both sides of the bridge
+            From résumé to interview
           </h2>
           <p className="mt-4 text-lg text-[var(--cb-text-muted)]">
             The same account holds your résumé, your matches and the status of
@@ -77,7 +70,7 @@ const FeatureBento = () => {
           </p>
         </motion.div>
 
-        <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-4">
+        <div className="mt-12 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {FEATURES.map((feature, index) => {
             const Icon = feature.icon;
             return (
@@ -87,7 +80,7 @@ const FeatureBento = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true, amount: 0.2 }}
                 transition={{ delay: index * 0.05, duration: 0.35 }}
-                className={`cb-spotlight cb-gradient-border rounded-2xl p-6 ${feature.size}`}
+                className="cb-spotlight cb-gradient-border rounded-2xl p-6"
                 onMouseMove={(event) => {
                   const rect = event.currentTarget.getBoundingClientRect();
                   event.currentTarget.style.setProperty("--mx", `${event.clientX - rect.left}px`);

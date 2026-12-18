@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { motion, useReducedMotion } from "framer-motion";
 import api from "../../utils/api";
@@ -58,6 +58,21 @@ const PopularCategories = () => {
       cancelled = true;
     };
   }, []);
+
+  if (!loading && categories.length <= 3) {
+    if (!categories.length) return null;
+    return (
+      <nav aria-label="Browse by category" className="flex flex-wrap items-center justify-center gap-3 border-t border-[var(--cb-border)] px-4 py-6">
+        <span className="text-sm text-[var(--cb-text-muted)]">Browse by category</span>
+        {categories.map(({ title, count }) => (
+          <Link key={title} to={`/job/getall?category=${encodeURIComponent(title)}`}
+            className="rounded-full border border-[var(--cb-border)] bg-[var(--cb-surface)] px-4 py-2 text-sm font-medium hover:border-[var(--cb-brand-500)]">
+            {title} · {count}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
 
   return (
     <section aria-labelledby="categories-heading" className="border-t border-[var(--cb-border)] bg-[var(--cb-surface-muted)] py-20">
